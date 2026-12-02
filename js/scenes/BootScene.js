@@ -1,0 +1,59 @@
+/**
+ * BootScene: Loads all local sprite & texture assets and transitions to GameScene.
+ */
+class BootScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'BootScene' });
+  }
+
+  preload() {
+    this.load.on('progress', (val) => {
+      if (window.EgyptUI) {
+        window.EgyptUI.setLoadingProgress(val);
+      }
+    });
+
+    this.load.on('complete', () => {
+      if (window.EgyptUI) {
+        window.EgyptUI.setLoadingProgress(1);
+      }
+    });
+
+    this.load.image('road_asphalt', 'assets/images/road_asphalt.jpg');
+    this.load.image('village_dirt', 'assets/images/village_dirt.jpg');
+    this.load.image('pebbles', 'assets/images/pebbles.png');
+    this.load.image('tuktuk', 'assets/images/tuktuk.png');
+    this.load.image('coin_5g', 'assets/images/coin_5g.png');
+    this.load.image('pothole', 'assets/images/pothole.png');
+    this.load.image('rubble', 'assets/images/rubble.png');
+    this.load.image('barrier', 'assets/images/barrier.png');
+    this.load.image('lamp', 'assets/images/lamp.png');
+    this.load.image('vendor_cart', 'assets/images/vendor_cart.png');
+    this.load.image('market_stall', 'assets/images/market_stall.png');
+    this.load.image('shop_grocery', 'assets/images/shop_grocery.png');
+    this.load.image('signpost', 'assets/images/signpost.png');
+
+    // New Egyptian traffic & varied street shops / bus-stop commuters
+    this.load.image('taxi_egypt', 'assets/images/taxi_egypt.png');
+    this.load.image('car_egypt', 'assets/images/car_egypt.png');
+    this.load.image('bus_egypt', 'assets/images/bus_egypt.png');
+    this.load.image('kiosk_snacks', 'assets/images/kiosk_snacks.png');
+    this.load.image('shop_cafe', 'assets/images/shop_cafe.png');
+    this.load.image('shop_juice', 'assets/images/shop_juice.png');
+    this.load.image('bus_stop_people', 'assets/images/bus_stop_people.png');
+    this.load.image('pedestrians_waiting', 'assets/images/pedestrians_waiting.png');
+    this.load.image('villagers_galabiya_abaya', 'assets/images/villagers_galabiya_abaya.png');
+    this.load.image('villagers_women_kids', 'assets/images/villagers_women_kids.png');
+    this.load.image('villagers_men_kids', 'assets/images/villagers_men_kids.png');
+  }
+
+  create() {
+    if (window.EgyptUI) {
+      window.EgyptUI.hideLoading();
+      window.EgyptUI.showScreen('menu');
+    }
+    this.scene.start('GameScene');
+  }
+}
+
+window.BootScene = BootScene;

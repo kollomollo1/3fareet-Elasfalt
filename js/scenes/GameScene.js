@@ -1,0 +1,1142 @@
+/**
+ * GameScene: High-FPS 2.5D Egyptian Street Endless Runner.
+ * Includes varied Egyptian shops/kiosks, bus-stop commuters, road traffic
+ * (Egyptian taxis, cars, CTA buses), and driver voice shouts ('وسّع يابا!' / 'حاسب يخويا!').
+ */
+class GameScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'GameScene' });
+    this.state = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover'
+  }
+
+  create() {
+    const { GAME_CONFIG } = window.EgyptConfig;
+    this.cfg = GAME_CONFIG;
+    this.W = GAME_CONFIG.WIDTH;
+    this.H = GAME_CONFIG.HEIGHT;
+    this.centerX = this.W * 0.5;
+
+    // 1. Pre-baked perspective street base (zero stencil mask overhead) + scrolling overlay
+    this._createStreetLayers();
+
+    // 2. Initialize Object Pools (zero runtime allocations during gameplay)
+    this._initSceneryPool();
+    this._initPebblePool();
+    this._initCoinPool();
+    this._initObstaclePool();
+    this._initTrafficPool();
+    this._initFxPool();
+
+    // 3. Player Tuk-Tuk + contact shadow
+    this._createPlayer();
+
+    // 4. Input bindings (Touch swipe + Keyboard)
+    this._setupInput();
+
+    // 5. Initial ambient street population for Menu preview
+    this._resetWorldState();
+    this._prepopulateScenery();
+    this.state = 'menu';
+    this.speed = 0.14;
+  }
+
+  /* =========================================================
+   * PERSPECTIVE MATH
+   * ========================================================= */
+  zToY(z) {
+    const topY = this.cfg.ROAD_TOP_Y;
+    const botY = this.cfg.ROAD_BOTTOM_Y;
+    const clamped = Math.max(-0.2, Math.min(1.3, z));
+    const p = clamped >= 0 ? Math.pow(clamped, 1.28) : -Math.pow(-clamped, 1.28);
+    return topY + (botY - topY) * p;
+  }
+
+  yToT(y) {
+    return (y - this.cfg.ROAD_TOP_Y) / (this.cfg.ROAD_BOTTOM_Y - this.cfg.ROAD_TOP_Y);
+  }
+
+  roadHalfWidthAtY(y) {
+    const t = this.yToT(y);
+    return this.cfg.ROAD_TOP_HALF_W + (this.cfg.ROAD_BOTTOM_HALF_W - this.cfg.ROAD_TOP_HALF_W) * t;
+  }
+
+  curbWidthAtY(y) {
+    const t = this.yToT(y);
+    return this.cfg.CURB_TOP_W + (this.cfg.CURB_BOTTOM_W - this.cfg.CURB_TOP_W) * t;
+  }
+
+  scaleAtY(y) {
+    const t = this.yToT(y);
+    return Math.max(0.38, 0.46 + 0.64 * t);
+  }
+
+  laneXAtY(laneIdx, y) {
+    const halfW = this.roadHalfWidthAtY(y);
+    return this.centerX + halfW * this.cfg.LANE_FACTORS[laneIdx];
+  }
+
+  /* =========================================================
+   * RURAL VILLAGE STREET & DIRT EARTH LAYERS
+   * ========================================================= */
+  _createStreetLayers() {
+    const texKey = 'street_base_baked_village';
+    if (!this.textures.exists(texKey)) {
+      const canvasTex = this.textures.createCanvas(texKey, this.W, this.H);
+      const ctx = canvasTex.getContext();
+
+      const dirtSrc = this.textures.get('village_dirt').getSourceImage();
+      const rdSrc = this.textures.get('road_asphalt').getSourceImage();
+
+      // Natural Egyptian village dirt & gravel earth base
+      ctx.fillStyle = '#b9966b';
+      ctx.fillRect(0, 0, this.W, this.H);
+
+      if (dirtSrc) {
+        ctx.save();
+        ctx.globalAlpha = 0.88;
+        const pat = ctx.createPattern(dirtSrc, 'repeat');
+        ctx.fillStyle = pat;
+        ctx.fillRect(0, 0, this.W, this.H);
+        ctx.restore();
+      }
+
+      const topY = this.cfg.ROAD_TOP_Y;
+      const botY = this.cfg.ROAD_BOTTOM_Y;
+      const topHW = this.cfg.ROAD_TOP_HALF_W;
+      const botHW = this.cfg.ROAD_BOTTOM_HALF_W;
+
+      // Soft dusty shoulder transition on both sides of the asphalt
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(this.centerX - topHW - 14, topY);
+      ctx.lineTo(this.centerX + topHW + 14, topY);
+      ctx.lineTo(this.centerX + botHW + 28, botY);
+      ctx.lineTo(this.centerX - botHW - 28, botY);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(176, 144, 102, 0.55)';
+      ctx.fill();
+      ctx.restore();
+
+      // Clip & fill asphalt village road trapezoid (no white lines or painted curbs)
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(this.centerX - topHW, topY);
+      ctx.lineTo(this.centerX + topHW, topY);
+      ctx.lineTo(this.centerX + botHW, botY);
+      ctx.lineTo(this.centerX - botHW, botY);
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.fillStyle = '#5c554b';
+      ctx.fillRect(0, 0, this.W, this.H);
+
+      if (rdSrc) {
+        ctx.globalAlpha = 0.52;
+        const rdPat = ctx.createPattern(rdSrc, 'repeat');
+        ctx.fillStyle = rdPat;
+        ctx.fillRect(0, 0, this.W, this.H);
+      }
+
+      // Dusty sandy edges blending into the asphalt + sunlit road center
+      const dustGrad = ctx.createLinearGradient(this.centerX - botHW, 0, this.centerX + botHW, 0);
+      dustGrad.addColorStop(0, 'rgba(182, 149, 106, 0.72)');
+      dustGrad.addColorStop(0.09, 'rgba(165, 134, 96, 0.22)');
+      dustGrad.addColorStop(0.22, 'rgba(40, 32, 24, 0.06)');
+      dustGrad.addColorStop(0.5, 'rgba(255, 228, 180, 0.10)');
+      dustGrad.addColorStop(0.78, 'rgba(40, 32, 24, 0.06)');
+      dustGrad.addColorStop(0.91, 'rgba(165, 134, 96, 0.22)');
+      dustGrad.addColorStop(1, 'rgba(182, 149, 106, 0.72)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = dustGrad;
+      ctx.fillRect(0, 0, this.W, this.H);
+
+      // Subtle worn tire track paths down the 3 lanes (natural cue without painted lines)
+      ctx.strokeStyle = 'rgba(34, 28, 22, 0.12)';
+      ctx.lineWidth = 14;
+      for (const lf of this.cfg.LANE_FACTORS) {
+        ctx.beginPath();
+        ctx.moveTo(this.centerX + topHW * lf, topY);
+        ctx.lineTo(this.centerX + botHW * lf, botY);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      canvasTex.refresh();
+    }
+
+    this.streetBase = this.add.image(this.centerX, this.H * 0.5, texKey).setDepth(1);
+    this.roadOverlayGfx = this.add.graphics().setDepth(3);
+
+    const haze = this.add.graphics().setDepth(4);
+    haze.fillGradientStyle(0xe5c79e, 0xe5c79e, 0xe5c79e, 0xe5c79e, 0.36, 0.36, 0, 0);
+    haze.fillRect(0, 0, this.W, 95);
+  }
+
+  _drawScrollingStreet(scrollPhase) {
+    const g = this.roadOverlayGfx;
+    g.clear();
+
+    // Subtle natural earth & asphalt wear bands moving smoothly in perspective
+    // (No black/white curbs, no white dashed lines!)
+    const numBlocks = 9;
+    const blockSpan = 1 / numBlocks;
+    const phaseFrac = (scrollPhase * numBlocks) % 1;
+
+    for (let i = -1; i <= numBlocks; i++) {
+      const d0 = (i + phaseFrac) * blockSpan;
+      const d1 = d0 + blockSpan;
+      if (d1 <= 0 || d0 >= 1.05) continue;
+
+      const y0 = this.zToY(Math.max(0, d0));
+      const y1 = this.zToY(Math.min(1.04, d1));
+      if (y1 <= y0) continue;
+
+      const hw0 = this.roadHalfWidthAtY(y0);
+      const hw1 = this.roadHalfWidthAtY(y1);
+      const cw0 = this.curbWidthAtY(y0);
+      const cw1 = this.curbWidthAtY(y1);
+
+      const worldIdx = Math.floor(scrollPhase * numBlocks) - i;
+      const isDark = (Math.abs(worldIdx) % 2) === 0;
+      if (isDark) {
+        g.fillStyle(0x2c251d, 0.045);
+        g.beginPath();
+        g.moveTo(this.centerX - hw0, y0);
+        g.lineTo(this.centerX + hw0, y0);
+        g.lineTo(this.centerX + hw1, y1);
+        g.lineTo(this.centerX - hw1, y1);
+        g.closePath();
+        g.fillPath();
+
+        g.fillStyle(0x7c5e3c, 0.06);
+        g.beginPath();
+        g.moveTo(0, y0);
+        g.lineTo(this.centerX - hw0 - cw0 * 0.4, y0);
+        g.lineTo(this.centerX - hw1 - cw1 * 0.4, y1);
+        g.lineTo(0, y1);
+        g.closePath();
+        g.fillPath();
+
+        g.beginPath();
+        g.moveTo(this.centerX + hw0 + cw0 * 0.4, y0);
+        g.lineTo(this.W, y0);
+        g.lineTo(this.W, y1);
+        g.lineTo(this.centerX + hw1 + cw1 * 0.4, y1);
+        g.closePath();
+        g.fillPath();
+      }
+
+      // Soft uneven sandy edge shoulder (blending asphalt into village dirt)
+      g.fillStyle(isDark ? 0xa9855a : 0xbd996d, 0.34);
+      g.beginPath();
+      g.moveTo(this.centerX - hw0 - cw0 * 0.7, y0);
+      g.lineTo(this.centerX - hw0 + 3, y0);
+      g.lineTo(this.centerX - hw1 + 5, y1);
+      g.lineTo(this.centerX - hw1 - cw1 * 0.7, y1);
+      g.closePath();
+      g.fillPath();
+
+      g.beginPath();
+      g.moveTo(this.centerX + hw0 - 3, y0);
+      g.lineTo(this.centerX + hw0 + cw0 * 0.7, y0);
+      g.lineTo(this.centerX + hw1 + cw1 * 0.7, y1);
+      g.lineTo(this.centerX + hw1 - 5, y1);
+      g.closePath();
+      g.fillPath();
+    }
+  }
+
+  /* =========================================================
+   * OBJECT POOLS
+   * ========================================================= */
+  _initSceneryPool() {
+    this.sceneryPool = [];
+    for (let i = 0; i < 36; i++) {
+      const shadow = this.add.ellipse(0, 0, 72, 26, 0x26180c, 0.26).setVisible(false).setDepth(9);
+      const sprite = this.add.image(0, 0, 'lamp').setOrigin(0.5, 0.92).setVisible(false).setDepth(10);
+      this.sceneryPool.push({
+        active: false,
+        z: 0,
+        side: -1,
+        offsetFromCurb: 34,
+        baseScale: 0.42,
+        kind: 'lamp',
+        sprite,
+        shadow
+      });
+    }
+  }
+
+  _initPebblePool() {
+    this.pebblePool = [];
+    for (let i = 0; i < 18; i++) {
+      const sprite = this.add.image(0, 0, 'pebbles').setOrigin(0.5, 0.6).setVisible(false).setDepth(6);
+      this.pebblePool.push({
+        active: false,
+        z: 0,
+        side: i % 2 === 0 ? -1 : 1,
+        offset: 12 + (i % 5) * 14,
+        baseScale: 0.42,
+        sprite
+      });
+    }
+  }
+
+  _initCoinPool() {
+    this.coinPool = [];
+    for (let i = 0; i < 48; i++) {
+      const shadow = this.add.ellipse(0, 0, 30, 12, 0x120c06, 0.32).setVisible(false).setDepth(14);
+      const sprite = this.add.image(0, 0, 'coin_5g').setOrigin(0.5, 0.5).setVisible(false).setDepth(15);
+      this.coinPool.push({
+        active: false,
+        z: 0,
+        lane: 1,
+        phase: i * 0.45,
+        sprite,
+        shadow
+      });
+    }
+  }
+
+  _initObstaclePool() {
+    this.obstaclePool = [];
+    for (let i = 0; i < 20; i++) {
+      const shadow = this.add.ellipse(0, 0, 78, 26, 0x120c06, 0.34).setVisible(false).setDepth(11);
+      const sprite = this.add.image(0, 0, 'pothole').setOrigin(0.5, 0.72).setVisible(false).setDepth(12);
+      this.obstaclePool.push({
+        active: false,
+        type: 'pothole',
+        z: 0,
+        lane: 1,
+        baseScale: 0.42,
+        sprite,
+        shadow
+      });
+    }
+  }
+
+  _initTrafficPool() {
+    this.trafficPool = [];
+    for (let i = 0; i < 12; i++) {
+      const shadow = this.add.ellipse(0, 0, 108, 36, 0x120c06, 0.42).setVisible(false).setDepth(28);
+      const sprite = this.add.image(0, 0, 'taxi_egypt').setOrigin(0.5, 0.82).setVisible(false).setDepth(29);
+      this.trafficPool.push({
+        active: false,
+        type: 'taxi_egypt',
+        z: 0,
+        lane: 1,
+        driveFactor: 0.44,
+        baseScale: 0.46,
+        shouted: false,
+        sprite,
+        shadow
+      });
+    }
+  }
+
+  _initFxPool() {
+    this.fxPool = [];
+    for (let i = 0; i < 28; i++) {
+      const circle = this.add.circle(0, 0, 6, 0xffd754, 1).setVisible(false).setDepth(95);
+      this.fxPool.push({
+        active: false,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        life: 0,
+        maxLife: 0.4,
+        node: circle
+      });
+    }
+  }
+
+  /* =========================================================
+   * PLAYER TUK-TUK
+   * ========================================================= */
+  _createPlayer() {
+    const startY = this.zToY(this.cfg.PLAYER_Z);
+    const startX = this.laneXAtY(1, startY);
+
+    this.playerShadow = this.add.ellipse(startX, startY + 14, 112, 40, 0x110b06, 0.46).setDepth(78);
+    this.player = this.add.image(startX, startY, 'tuktuk').setOrigin(0.5, 0.78).setDepth(80);
+    const desiredW = 122;
+    this.playerBaseScale = desiredW / this.player.width;
+    this.player.setScale(this.playerBaseScale);
+
+    this.currentLane = 1;
+    this.playerX = startX;
+    this.playerTargetX = startX;
+    this.playerTilt = 0;
+  }
+
+  /* =========================================================
+   * INPUT (SWIPE + KEYBOARD)
+   * ========================================================= */
+  _setupInput() {
+    this.swipeActive = false;
+    this.swipeStartX = 0;
+    this.swipeTriggered = false;
+
+    this.input.on('pointerdown', (pointer) => {
+      if (this.state !== 'playing') return;
+      this.swipeActive = true;
+      this.swipeStartX = pointer.x;
+      this.swipeTriggered = false;
+    });
+
+    this.input.on('pointermove', (pointer) => {
+      if (!this.swipeActive || this.swipeTriggered || this.state !== 'playing') return;
+      const dx = pointer.x - this.swipeStartX;
+      if (Math.abs(dx) >= 30) {
+        this.swipeTriggered = true;
+        this.moveLane(dx < 0 ? -1 : 1);
+      }
+    });
+
+    this.input.on('pointerup', (pointer) => {
+      if (this.swipeActive && !this.swipeTriggered && this.state === 'playing') {
+        const dx = pointer.x - this.swipeStartX;
+        if (Math.abs(dx) >= 20) {
+          this.moveLane(dx < 0 ? -1 : 1);
+        }
+      }
+      this.swipeActive = false;
+      this.swipeTriggered = false;
+    });
+
+    this.input.keyboard.on('keydown-LEFT', () => this.moveLane(-1));
+    this.input.keyboard.on('keydown-RIGHT', () => this.moveLane(1));
+    this.input.keyboard.on('keydown-A', () => this.moveLane(-1));
+    this.input.keyboard.on('keydown-D', () => this.moveLane(1));
+    this.input.keyboard.on('keydown-ESC', () => {
+      if (this.state === 'playing') this.pauseRun();
+      else if (this.state === 'paused') this.resumeRun();
+    });
+  }
+
+  moveLane(dir) {
+    if (this.state !== 'playing') return;
+    const next = Phaser.Math.Clamp(this.currentLane + dir, 0, 2);
+    if (next !== this.currentLane) {
+      this.currentLane = next;
+      const py = this.zToY(this.cfg.PLAYER_Z);
+      this.playerTargetX = this.laneXAtY(this.currentLane, py);
+      window.EgyptAudio.playSwipe();
+      this._spawnBurst(this.playerX, py + 6, 4, 0xcab08d, 50);
+    }
+  }
+
+  /* =========================================================
+   * GAME LIFECYCLE
+   * ========================================================= */
+  _resetWorldState() {
+    this.scrollPhase = 0;
+    this.speed = this.cfg.START_SPEED;
+    this.elapsedSec = 0;
+    this.distanceMeters = 0;
+    this.coinsCollected = 0;
+    this.score = 0;
+    this.obstacleTimer = 1.15;
+    this.trafficTimer = 1.65;
+    this.coinTimer = 0.35;
+    this.sceneryTimer = 0.05;
+    this.scenerySideToggle = -1;
+    this.exhaustTimer = 0;
+    this.hudSyncTimer = 0;
+    this.shoutCooldown = 0;
+
+    this.currentLane = 1;
+    const py = this.zToY(this.cfg.PLAYER_Z);
+    this.playerX = this.laneXAtY(1, py);
+    this.playerTargetX = this.playerX;
+    this.playerTilt = 0;
+    this.player.setPosition(this.playerX, py);
+    this.player.setRotation(0);
+    this.player.setScale(this.playerBaseScale);
+    this.player.clearTint();
+
+    if (window.EgyptUI && window.EgyptUI.hideShoutBubble) {
+      window.EgyptUI.hideShoutBubble();
+    }
+
+    for (const c of this.coinPool) {
+      c.active = false;
+      c.sprite.setVisible(false);
+      c.shadow.setVisible(false);
+    }
+    for (const o of this.obstaclePool) {
+      o.active = false;
+      o.sprite.setVisible(false);
+      o.shadow.setVisible(false);
+    }
+    for (const v of this.trafficPool) {
+      v.active = false;
+      v.sprite.setVisible(false);
+      v.shadow.setVisible(false);
+    }
+    for (const s of this.sceneryPool) {
+      s.active = false;
+      s.sprite.setVisible(false);
+      s.shadow.setVisible(false);
+    }
+    for (const p of this.pebblePool) {
+      p.active = false;
+      p.sprite.setVisible(false);
+    }
+    for (const f of this.fxPool) {
+      f.active = false;
+      f.node.setVisible(false);
+    }
+  }
+
+  _prepopulateScenery() {
+    this._spawnSceneryProp(-1, 0.08, 'kiosk_snacks');
+    this._spawnSceneryProp(1, 0.14, 'bus_stop_people');
+    this._spawnSceneryProp(-1, 0.28, 'villagers_galabiya_abaya');
+    this._spawnSceneryProp(1, 0.36, 'shop_cafe');
+    this._spawnSceneryProp(-1, 0.50, 'shop_grocery');
+    this._spawnSceneryProp(1, 0.58, 'villagers_women_kids');
+    this._spawnSceneryProp(-1, 0.72, 'villagers_men_kids');
+    this._spawnSceneryProp(1, 0.80, 'shop_juice');
+
+    // Scatter natural gravel pebbles along the village dirt edges
+    for (let i = 0; i < 10; i++) {
+      this._spawnPebbleCluster(i % 2 === 0 ? -1 : 1, 0.06 + i * 0.095);
+    }
+  }
+
+  _spawnPebbleCluster(side, startZ) {
+    const slot = this.pebblePool.find((p) => !p.active);
+    if (!slot) return;
+    slot.active = true;
+    slot.z = startZ;
+    slot.side = side;
+    slot.offset = 10 + Math.random() * 68;
+    slot.baseScale = 0.32 + Math.random() * 0.24;
+    slot.sprite.setFlipX(Math.random() < 0.5);
+    slot.sprite.setVisible(true);
+  }
+
+  startNewRun() {
+    this._resetWorldState();
+    this._prepopulateScenery();
+    this.state = 'playing';
+
+    window.EgyptUI.showScreen('gameplay');
+    window.EgyptUI.updateHUD({ coins: 0, elapsedSec: 0, distance: 0, score: 0 });
+    window.EgyptAudio.startMusic();
+    window.EgyptAudio.startEngine();
+  }
+
+  pauseRun() {
+    if (this.state !== 'playing') return;
+    this.state = 'paused';
+    window.EgyptAudio.stopEngine();
+    window.EgyptUI.hideShoutBubble();
+    window.EgyptUI.showScreen('pause');
+  }
+
+  resumeRun() {
+    if (this.state !== 'paused') return;
+    this.state = 'playing';
+    window.EgyptUI.showScreen('gameplay');
+    window.EgyptAudio.startEngine();
+  }
+
+  returnToMenu() {
+    this._resetWorldState();
+    this._prepopulateScenery();
+    this.state = 'menu';
+    this.speed = 0.14;
+    window.EgyptAudio.stopEngine();
+    window.EgyptAudio.stopMusic();
+    window.EgyptUI.showScreen('menu');
+  }
+
+  _triggerGameOver(hitType) {
+    if (this.state !== 'playing') return;
+    this.state = 'gameover';
+    window.EgyptAudio.stopEngine();
+    window.EgyptAudio.playCrash();
+
+    this.cameras.main.shake(180, 0.008);
+    const py = this.zToY(this.cfg.PLAYER_Z);
+    this._spawnBurst(this.playerX, py - 12, 14, 0xf2b738, 130);
+    this._spawnBurst(this.playerX, py - 12, 10, 0x8f7a62, 100);
+
+    const finalScore = Math.floor(this.score);
+    const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
+
+    let reason = 'اصطدمت بعائق في الطريق';
+    if (hitType === 'pothole') reason = 'سقط التوك توك في حفرة عميقة!';
+    else if (hitType === 'rubble') reason = 'اصطدمت بكومة ردم وحجارة!';
+    else if (hitType === 'barrier') reason = 'اصطدمت بحاجز أعمال الطريق!';
+    else if (hitType === 'taxi_egypt') reason = 'اصطدمت بتاكسي القاهرة!';
+    else if (hitType === 'car_egypt') reason = 'اصطدمت بسيارة في الطريق!';
+    else if (hitType === 'bus_egypt') reason = 'اصطدمت بأتوبيس هيئة النقل العام!';
+
+    this.time.delayedCall(380, () => {
+      if (this.state === 'gameover') {
+        window.EgyptUI.showGameOver({
+          score: finalScore,
+          coins: this.coinsCollected,
+          isNewRecord,
+          reason
+        });
+      }
+    });
+  }
+
+  /* =========================================================
+   * SPAWNERS (COINS, OBSTACLES, TRAFFIC, SCENERY)
+   * ========================================================= */
+  _spawnSceneryProp(side, startZ, forcedKind) {
+    const slot = this.sceneryPool.find((s) => !s.active);
+    if (!slot) return;
+
+    const kinds = [
+      'villagers_galabiya_abaya',
+      'villagers_women_kids',
+      'villagers_men_kids',
+      'bus_stop_people',
+      'kiosk_snacks',
+      'shop_cafe',
+      'shop_juice',
+      'shop_grocery',
+      'market_stall',
+      'vendor_cart',
+      'pedestrians_waiting',
+      'lamp',
+      'signpost'
+    ];
+    const kind = forcedKind || kinds[Math.floor(Math.random() * kinds.length)];
+
+    slot.active = true;
+    slot.z = startZ;
+    slot.side = side;
+    slot.kind = kind;
+
+    slot.sprite.setTexture(kind);
+    slot.sprite.setVisible(true);
+    slot.shadow.setVisible(true);
+
+    if (kind === 'lamp') {
+      slot.offsetFromCurb = 18;
+      slot.baseScale = 0.34;
+      slot.sprite.setFlipX(side === -1);
+      slot.sprite.setOrigin(0.5, 0.94);
+    } else if (kind === 'signpost') {
+      slot.offsetFromCurb = 28;
+      slot.baseScale = 0.35;
+      slot.sprite.setFlipX(false);
+      slot.sprite.setOrigin(0.5, 0.93);
+    } else if (kind === 'bus_stop_people') {
+      slot.offsetFromCurb = 44;
+      slot.baseScale = 0.36;
+      slot.sprite.setFlipX(side === 1);
+      slot.sprite.setOrigin(0.5, 0.92);
+    } else if (
+      kind === 'pedestrians_waiting' ||
+      kind === 'villagers_galabiya_abaya' ||
+      kind === 'villagers_women_kids' ||
+      kind === 'villagers_men_kids'
+    ) {
+      slot.offsetFromCurb = 30;
+      slot.baseScale = 0.36;
+      slot.sprite.setFlipX(side === 1);
+      slot.sprite.setOrigin(0.5, 0.93);
+    } else if (kind === 'vendor_cart') {
+      slot.offsetFromCurb = 38;
+      slot.baseScale = 0.36;
+      slot.sprite.setFlipX(side === 1);
+      slot.sprite.setOrigin(0.5, 0.88);
+    } else if (kind === 'kiosk_snacks') {
+      slot.offsetFromCurb = 58;
+      slot.baseScale = 0.40;
+      slot.sprite.setFlipX(side === 1);
+      slot.sprite.setOrigin(0.5, 0.88);
+    } else if (kind === 'shop_cafe' || kind === 'shop_juice') {
+      slot.offsetFromCurb = 62;
+      slot.baseScale = 0.42;
+      slot.sprite.setFlipX(side === 1);
+      slot.sprite.setOrigin(0.5, 0.88);
+    } else if (kind === 'market_stall') {
+      slot.offsetFromCurb = 58;
+      slot.baseScale = 0.42;
+      slot.sprite.setFlipX(side === 1);
+      slot.sprite.setOrigin(0.5, 0.86);
+    } else {
+      slot.offsetFromCurb = 64;
+      slot.baseScale = 0.46;
+      slot.sprite.setFlipX(side === 1);
+      slot.sprite.setOrigin(0.5, 0.86);
+    }
+  }
+
+  _getBlockedTopLanes(zMax) {
+    const blocked = new Set();
+    for (const o of this.obstaclePool) {
+      if (o.active && o.z < zMax) blocked.add(o.lane);
+    }
+    for (const v of this.trafficPool) {
+      if (v.active && v.z < zMax) blocked.add(v.lane);
+    }
+    return blocked;
+  }
+
+  _spawnObstacleWave() {
+    const blocked = this._getBlockedTopLanes(0.30);
+    const freeLanes = [0, 1, 2].filter((l) => !blocked.has(l));
+    if (freeLanes.length <= 1) return; // Keep at least 1 lane clear
+
+    const allowDouble = freeLanes.length >= 3 && this.elapsedSec > 16 && Math.random() < Math.min(0.4, 0.16 + this.elapsedSec * 0.004);
+    Phaser.Utils.Array.Shuffle(freeLanes);
+    const count = allowDouble ? 2 : 1;
+
+    const types = ['pothole', 'rubble', 'barrier'];
+    for (let i = 0; i < count; i++) {
+      const slot = this.obstaclePool.find((o) => !o.active);
+      if (!slot) break;
+      const type = types[Math.floor(Math.random() * types.length)];
+      slot.active = true;
+      slot.type = type;
+      slot.lane = freeLanes[i];
+      slot.z = -0.05;
+      slot.sprite.setTexture(type);
+      slot.sprite.setVisible(true);
+
+      if (type === 'pothole') {
+        slot.baseScale = 0.42;
+        slot.sprite.setOrigin(0.5, 0.55);
+        slot.shadow.setVisible(false);
+      } else if (type === 'rubble') {
+        slot.baseScale = 0.43;
+        slot.sprite.setOrigin(0.5, 0.72);
+        slot.shadow.setVisible(true);
+      } else {
+        slot.baseScale = 0.40;
+        slot.sprite.setOrigin(0.5, 0.78);
+        slot.shadow.setVisible(true);
+      }
+    }
+
+    const safeLane = freeLanes[count];
+    if (safeLane !== undefined && Math.random() < 0.55) {
+      this._spawnCoinLine(safeLane, -0.08, 4, 0.052);
+    }
+  }
+
+  _spawnTrafficVehicle() {
+    const blocked = this._getBlockedTopLanes(0.36);
+    const freeLanes = [0, 1, 2].filter((l) => !blocked.has(l));
+    if (freeLanes.length <= 1) return; // Always guarantee open passing lane
+
+    const lane = freeLanes[Math.floor(Math.random() * freeLanes.length)];
+    const slot = this.trafficPool.find((v) => !v.active);
+    if (!slot) return;
+
+    const roll = Math.random();
+    let type = 'taxi_egypt';
+    let driveFactor = 0.45;
+    let baseScale = 0.48;
+
+    if (roll < 0.42) {
+      type = 'taxi_egypt';
+      driveFactor = 0.46;
+      baseScale = 0.46;
+    } else if (roll < 0.76) {
+      type = 'car_egypt';
+      driveFactor = 0.48;
+      baseScale = 0.46;
+    } else {
+      type = 'bus_egypt';
+      driveFactor = 0.36;
+      baseScale = 0.50;
+    }
+
+    slot.active = true;
+    slot.type = type;
+    slot.lane = lane;
+    slot.z = -0.08;
+    slot.driveFactor = driveFactor;
+    slot.baseScale = baseScale;
+    slot.shouted = false;
+    slot.sprite.setTexture(type);
+    slot.sprite.setVisible(true);
+    slot.shadow.setVisible(true);
+  }
+
+  _spawnCoinLine(lane, startZ, count, zStep) {
+    for (let i = 0; i < count; i++) {
+      const slot = this.coinPool.find((c) => !c.active);
+      if (!slot) break;
+      slot.active = true;
+      slot.lane = lane;
+      slot.z = startZ - i * zStep;
+      slot.sprite.setVisible(true);
+      slot.shadow.setVisible(true);
+    }
+  }
+
+  _spawnCoinPattern() {
+    const blocked = this._getBlockedTopLanes(0.28);
+    const freeLanes = [0, 1, 2].filter((l) => !blocked.has(l));
+    if (freeLanes.length === 0) return;
+
+    const pattern = Math.random();
+    if (pattern < 0.65 || freeLanes.length === 1) {
+      const lane = freeLanes[Math.floor(Math.random() * freeLanes.length)];
+      const count = 5 + Math.floor(Math.random() * 3);
+      this._spawnCoinLine(lane, -0.06, count, 0.05);
+    } else {
+      const l1 = freeLanes[0];
+      const l2 = freeLanes[1];
+      this._spawnCoinLine(l1, -0.06, 4, 0.055);
+      this._spawnCoinLine(l2, -0.06, 4, 0.055);
+    }
+  }
+
+  _spawnBurst(x, y, count, color, speed) {
+    for (let i = 0; i < count; i++) {
+      const slot = this.fxPool.find((f) => !f.active);
+      if (!slot) break;
+      const ang = Math.random() * Math.PI * 2;
+      const mag = (0.35 + Math.random() * 0.65) * speed;
+      slot.active = true;
+      slot.x = x;
+      slot.y = y;
+      slot.vx = Math.cos(ang) * mag;
+      slot.vy = Math.sin(ang) * mag - 25;
+      slot.maxLife = 0.28 + Math.random() * 0.22;
+      slot.life = slot.maxLife;
+      slot.node.setFillStyle(color, 1);
+      slot.node.setRadius(3.5 + Math.random() * 4);
+      slot.node.setPosition(x, y);
+      slot.node.setVisible(true);
+    }
+  }
+
+  _triggerDriverShout() {
+    if (this.shoutCooldown > 0) return;
+    this.shoutCooldown = 2.2;
+
+    const useHaseb = Math.random() < 0.38;
+    const variant = useHaseb ? 'haseb' : 'wassa';
+    const text = useHaseb ? 'حاسب يخويا!' : 'وسّع يابا!';
+
+    window.EgyptAudio.playDriverShout(variant);
+    window.EgyptUI.showShoutBubble(text, (this.playerX / this.W) * 100);
+  }
+
+  /* =========================================================
+   * MAIN NATIVE-FPS UPDATE LOOP
+   * ========================================================= */
+  update(time, deltaMs) {
+    const dt = Math.min(0.05, deltaMs / 1000);
+    const tSec = time / 1000;
+
+    if (this.state === 'paused') return;
+
+    const activeSpeed = this.state === 'playing' ? this.speed : (this.state === 'menu' ? 0.14 : 0);
+    this.scrollPhase += activeSpeed * dt;
+
+    this._drawScrollingStreet(this.scrollPhase);
+
+    if (activeSpeed > 0) {
+      this._updateScenery(dt, activeSpeed);
+    }
+
+    if (this.state === 'menu') {
+      const py = this.zToY(this.cfg.PLAYER_Z);
+      const bob = Math.sin(tSec * 3.2) * 1.1;
+      this.player.setPosition(this.centerX, py + bob);
+      this.playerShadow.setPosition(this.centerX, py + 14);
+      return;
+    }
+
+    if (this.state !== 'playing') {
+      this._updateFx(dt);
+      return;
+    }
+
+    // 1. Speed progression & scoring
+    this.elapsedSec += dt;
+    if (this.shoutCooldown > 0) this.shoutCooldown -= dt;
+    this.speed = Math.min(this.cfg.MAX_SPEED, this.cfg.START_SPEED + this.elapsedSec * this.cfg.SPEED_RAMP_PER_SEC);
+    this.distanceMeters += this.speed * dt * 42;
+    this.score += this.speed * dt * 32;
+
+    const speedRatio = (this.speed - this.cfg.START_SPEED) / (this.cfg.MAX_SPEED - this.cfg.START_SPEED);
+    window.EgyptAudio.updateEngineSpeed(speedRatio);
+
+    // 2. Silky-smooth player lane switching + subtle suspension sway
+    const py = this.zToY(this.cfg.PLAYER_Z);
+    this.playerTargetX = this.laneXAtY(this.currentLane, py);
+    const dx = this.playerTargetX - this.playerX;
+    this.playerX += dx * (1 - Math.exp(-16 * dt));
+    const targetTilt = Phaser.Math.Clamp(dx * 0.0018, -0.14, 0.14);
+    this.playerTilt += (targetTilt - this.playerTilt) * (1 - Math.exp(-18 * dt));
+
+    const gentleSuspension = Math.sin(tSec * 7.5) * 1.1;
+    this.player.setPosition(this.playerX, py + gentleSuspension);
+    this.player.setRotation(this.playerTilt);
+    this.playerShadow.setPosition(this.playerX, py + 14);
+
+    this.exhaustTimer -= dt;
+    if (this.exhaustTimer <= 0) {
+      this.exhaustTimer = 0.18;
+      this._spawnBurst(this.playerX - 20, py + 12, 1, 0x9b8c7a, 18);
+    }
+
+    // 3. Spawning obstacles, Egyptian road traffic, & coins
+    this.obstacleTimer -= dt;
+    if (this.obstacleTimer <= 0) {
+      this._spawnObstacleWave();
+      const minGap = Math.max(0.95, 1.8 - speedRatio * 0.6);
+      this.obstacleTimer = minGap + Math.random() * 0.55;
+    }
+
+    this.trafficTimer -= dt;
+    if (this.trafficTimer <= 0) {
+      this._spawnTrafficVehicle();
+      const minTrafficGap = Math.max(1.25, 2.35 - speedRatio * 0.75);
+      this.trafficTimer = minTrafficGap + Math.random() * 0.85;
+    }
+
+    this.coinTimer -= dt;
+    if (this.coinTimer <= 0) {
+      this._spawnCoinPattern();
+      this.coinTimer = 1.25 + Math.random() * 0.75;
+    }
+
+    // 4. Update obstacles, traffic vehicles (with driver shout check), coins, & FX
+    this._updateObstacles(dt);
+    this._updateTraffic(dt);
+    this._updateCoins(dt, tSec);
+    this._updateFx(dt);
+
+    // 5. Throttled DOM HUD update (~15 Hz)
+    this.hudSyncTimer -= dt;
+    if (this.hudSyncTimer <= 0) {
+      this.hudSyncTimer = 0.065;
+      window.EgyptUI.updateHUD({
+        coins: this.coinsCollected,
+        elapsedSec: this.elapsedSec,
+        distance: this.distanceMeters,
+        score: this.score
+      });
+    }
+  }
+
+  _updateScenery(dt, activeSpeed) {
+    this.sceneryTimer -= dt;
+    if (this.sceneryTimer <= 0) {
+      this.sceneryTimer = Math.max(0.24, 0.36 / Math.max(0.32, activeSpeed));
+      this._spawnSceneryProp(this.scenerySideToggle, -0.06);
+      this._spawnPebbleCluster(-this.scenerySideToggle, -0.04);
+      this.scenerySideToggle *= -1;
+    }
+
+    for (const p of this.pebblePool) {
+      if (!p.active) continue;
+      p.z += activeSpeed * dt;
+      if (p.z > 1.16) {
+        p.active = false;
+        p.sprite.setVisible(false);
+        continue;
+      }
+      const py = this.zToY(p.z);
+      const phw = this.roadHalfWidthAtY(py);
+      const psc = this.scaleAtY(py);
+      const px = this.centerX + p.side * (phw + p.offset * psc);
+      p.sprite.setPosition(px, py);
+      p.sprite.setScale(p.baseScale * psc, p.baseScale * psc * 0.72);
+    }
+
+    for (const s of this.sceneryPool) {
+      if (!s.active) continue;
+      s.z += activeSpeed * dt;
+      if (s.z > 1.24) {
+        s.active = false;
+        s.sprite.setVisible(false);
+        s.shadow.setVisible(false);
+        continue;
+      }
+
+      const y = this.zToY(s.z);
+      const hw = this.roadHalfWidthAtY(y);
+      const cw = this.curbWidthAtY(y);
+      const perspScale = this.scaleAtY(y);
+      const x = this.centerX + s.side * (hw + cw + s.offsetFromCurb * perspScale);
+
+      s.sprite.setPosition(x, y);
+      s.sprite.setScale(s.baseScale * perspScale);
+      s.sprite.setDepth(20 + s.z * 45);
+
+      s.shadow.setPosition(x, y - 4 * perspScale);
+      s.shadow.setSize(s.sprite.displayWidth * 0.75, 18 * perspScale);
+      s.shadow.setDepth(19 + s.z * 45);
+    }
+  }
+
+  _updateObstacles(dt) {
+    const pz = this.cfg.PLAYER_Z;
+    const zWin = this.cfg.COLLISION_Z_WINDOW;
+
+    for (const o of this.obstaclePool) {
+      if (!o.active) continue;
+      o.z += this.speed * dt;
+      if (o.z > 1.16) {
+        o.active = false;
+        o.sprite.setVisible(false);
+        o.shadow.setVisible(false);
+        continue;
+      }
+
+      const y = this.zToY(o.z);
+      const x = this.laneXAtY(o.lane, y);
+      const sc = this.scaleAtY(y) * o.baseScale;
+
+      o.sprite.setPosition(x, y);
+      if (o.type === 'pothole') {
+        o.sprite.setScale(sc, sc * 0.74);
+        o.sprite.setDepth(12 + o.z * 20);
+      } else {
+        o.sprite.setScale(sc);
+        o.sprite.setDepth(25 + o.z * 50);
+        o.shadow.setPosition(x, y + 6 * this.scaleAtY(y));
+        o.shadow.setSize(o.sprite.displayWidth * 0.85, 20 * this.scaleAtY(y));
+        o.shadow.setDepth(24 + o.z * 50);
+      }
+
+      if (Math.abs(o.z - pz) < zWin) {
+        const laneDist = Math.abs(this.playerX - x);
+        const hitHalfW = this.roadHalfWidthAtY(y) * 0.25;
+        if (laneDist < hitHalfW) {
+          this._triggerGameOver(o.type);
+          return;
+        }
+      }
+    }
+  }
+
+  _updateTraffic(dt) {
+    const pz = this.cfg.PLAYER_Z;
+    const zWin = 0.056;
+
+    for (const v of this.trafficPool) {
+      if (!v.active) continue;
+
+      // Traffic drives forward slower than Tuk-Tuk, so Tuk-Tuk overtakes them smoothly
+      const relSpeed = this.speed * (1 - v.driveFactor);
+      v.z += relSpeed * dt;
+      if (v.z > 1.22) {
+        v.active = false;
+        v.sprite.setVisible(false);
+        v.shadow.setVisible(false);
+        continue;
+      }
+
+      const y = this.zToY(v.z);
+      const x = this.laneXAtY(v.lane, y);
+      const persp = this.scaleAtY(y);
+      const sc = persp * v.baseScale;
+
+      v.sprite.setPosition(x, y);
+      v.sprite.setScale(sc);
+      v.sprite.setDepth(30 + v.z * 52);
+
+      v.shadow.setPosition(x, y + 7 * persp);
+      v.shadow.setSize(v.sprite.displayWidth * 0.88, 26 * persp);
+      v.shadow.setDepth(29 + v.z * 52);
+
+      const roadHW = this.roadHalfWidthAtY(y);
+      const laneDist = Math.abs(this.playerX - x);
+
+      // Driver shouts ('وسّع يابا!' / 'حاسب يخويا!') when closing in on or brushing past a vehicle!
+      if (!v.shouted) {
+        const approachingSameLane = v.z > 0.56 && v.z < pz - 0.07 && laneDist < roadHW * 0.34;
+        const brushingCloseSide = Math.abs(v.z - pz) < 0.14 && laneDist < roadHW * 0.72;
+        if (approachingSameLane || brushingCloseSide) {
+          v.shouted = true;
+          this._triggerDriverShout();
+        }
+      }
+
+      // Collision check with vehicle
+      if (Math.abs(v.z - pz) < zWin) {
+        const hitHalfW = roadHW * 0.27;
+        if (laneDist < hitHalfW) {
+          this._triggerGameOver(v.type);
+          return;
+        }
+      }
+    }
+  }
+
+  _updateCoins(dt, tSec) {
+    const pz = this.cfg.PLAYER_Z;
+    const zWin = this.cfg.COIN_Z_WINDOW;
+
+    for (const c of this.coinPool) {
+      if (!c.active) continue;
+      c.z += this.speed * dt;
+      if (c.z > 1.14) {
+        c.active = false;
+        c.sprite.setVisible(false);
+        c.shadow.setVisible(false);
+        continue;
+      }
+
+      const y = this.zToY(c.z);
+      const x = this.laneXAtY(c.lane, y);
+      const persp = this.scaleAtY(y);
+      const hover = (12 + Math.sin(tSec * 3.0 + c.phase) * 3.5) * persp;
+      const baseCoinScale = persp * 0.34;
+      const spinX = baseCoinScale * (0.68 + 0.32 * Math.abs(Math.cos(tSec * 2.4 + c.phase)));
+
+      c.sprite.setPosition(x, y - hover);
+      c.sprite.setScale(spinX, baseCoinScale);
+      c.sprite.setDepth(35 + c.z * 48);
+
+      c.shadow.setPosition(x, y + 5 * persp);
+      c.shadow.setSize(34 * persp, 12 * persp);
+      c.shadow.setDepth(14 + c.z * 20);
+
+      if (Math.abs(c.z - pz) < zWin) {
+        const laneDist = Math.abs(this.playerX - x);
+        const pickHalfW = this.roadHalfWidthAtY(y) * 0.34;
+        if (laneDist < pickHalfW) {
+          c.active = false;
+          c.sprite.setVisible(false);
+          c.shadow.setVisible(false);
+
+          this.coinsCollected += 1;
+          this.score += 15;
+          window.EgyptAudio.playCoin();
+          this._spawnBurst(x, y - hover, 7, 0xffe066, 95);
+        }
+      }
+    }
+  }
+
+  _updateFx(dt) {
+    for (const f of this.fxPool) {
+      if (!f.active) continue;
+      f.life -= dt;
+      if (f.life <= 0) {
+        f.active = false;
+        f.node.setVisible(false);
+        continue;
+      }
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.vy += 180 * dt;
+      f.node.setPosition(f.x, f.y);
+      f.node.setAlpha(Math.max(0, f.life / f.maxLife));
+    }
+  }
+}
+
+window.GameScene = GameScene;

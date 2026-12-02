@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#3b2817" />
+  <title>كبير الأسفلت - سباق التوك توك المصري</title>
+  <link rel="stylesheet" href="css/fonts.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <div id="game-viewport">
+      <div id="phaser-container"></div>
+
+      <!-- Loading Screen -->
+      <div id="loading-screen">
+        <div class="logo-badge">القاهرة • وسط البلد</div>
+        <h1 class="game-title">كبير الأسفلت</h1>
+        <p class="game-subtitle">جاري تجهيز طريق القرية المصرية...</p>
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill"></div>
+        </div>
+      </div>
+
+      <!-- Gameplay Top HUD -->
+      <header id="hud" class="hidden" aria-label="لوحة التحكم">
+        <div class="hud-group">
+          <div class="hud-pill" title="العملات الذهبية">
+            <img src="assets/images/coin_5g.png" alt="عملة" class="hud-pill-icon" />
+            <span id="hud-coins" class="hud-pill-value">٠</span>
+          </div>
+          <div class="hud-pill" title="الوقت">
+            <img src="assets/images/icon_hourglass.png" alt="الوقت" class="hud-pill-icon" />
+            <span id="hud-timer" class="hud-pill-value">٠٠:٠٠</span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <button id="btn-hud-music" class="hud-btn" type="button" aria-label="تبديل الموسيقى">
+            <svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+          </button>
+          <button id="btn-hud-pause" class="hud-btn" type="button" aria-label="إيقاف مؤقت">
+            <svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="hud-score-badge" class="hud-sub-score hidden">
+        المسافة: <span id="hud-distance">٠</span> م &nbsp;|&nbsp; النقاط: <span id="hud-score">٠</span>
+      </div>
+
+      <!-- Optional On-Screen Left/Right Touch Buttons -->
+      <div id="touch-controls" class="hidden">
+        <button id="btn-lane-left" class="lane-touch-btn" type="button" aria-label="تحرك يساراً">
+          <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+        </button>
+        <button id="btn-lane-right" class="lane-touch-btn" type="button" aria-label="تحرك يميناً">
+          <svg viewBox="0 0 24 24"><path d="M8.59 16.59 10 18l6-6-6-6-1.41 1.41L13.17 12z"/></svg>
+        </button>
+      </div>
+
+      <!-- Tuk-Tuk Driver Shout Speech Bubble -->
+      <div id="driver-shout-bubble" class="hidden" aria-live="polite">وسّع يابا!</div>
+
+      <!-- Main Menu -->
+      <section id="screen-menu" class="overlay-screen hidden" aria-label="القائمة الرئيسية">
+        <div class="menu-card">
+          <div class="game-logo-wrap">
+            <span class="logo-badge">مصر أجمل • سباق الشوارع</span>
+            <h1 class="game-title">كبير الأسفلت</h1>
+            <p class="game-subtitle">تحدي التوك توك في طريق القرية المصرية</p>
+          </div>
+
+          <img src="assets/images/tuktuk.png" alt="توك توك مصري" class="menu-hero-img" />
+
+          <div class="stats-box single">
+            <div class="stat-item">
+              <div class="stat-label">أعلى نتيجة مسجلة</div>
+              <div id="menu-highscore" class="stat-value">٠</div>
+            </div>
+          </div>
+
+          <button id="btn-play" class="primary-gold-btn" type="button">ابدأ القيادة</button>
+          <button id="btn-open-settings" class="secondary-bronze-btn" type="button">إعدادات الصوت</button>
+
+          <p class="controls-hint">
+            اسحب يميناً أو يساراً للتبديل بين الحارات<br />
+            أو استخدم الأسهم و A / D على لوحة المفاتيح
+          </p>
+        </div>
+      </section>
+
+      <!-- Sound Settings Modal -->
+      <section id="screen-settings" class="overlay-screen hidden" aria-label="إعدادات الصوت">
+        <div class="menu-card">
+          <h2 class="game-title" style="font-size: 26px; margin-bottom: 16px;">إعدادات الصوت</h2>
+
+          <div class="settings-row">
+            <span class="settings-label">الموسيقى الشرقية</span>
+            <button id="btn-toggle-music" class="toggle-pill" type="button">مفعل</button>
+          </div>
+
+          <div class="settings-row">
+            <span class="settings-label">المؤثرات الصوتية</span>
+            <button id="btn-toggle-sfx" class="toggle-pill" type="button">مفعل</button>
+          </div>
+
+          <div class="settings-row">
+            <span class="settings-label">أزرار اللمس الجانبية</span>
+            <button id="btn-toggle-touchbtns" class="toggle-pill" type="button">مفعل</button>
+          </div>
+
+          <button id="btn-close-settings" class="primary-gold-btn" type="button" style="margin-top: 12px;">حفظ والعودة</button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="screen-pause" class="overlay-screen hidden" aria-label="إيقاف مؤقت">
+        <div class="menu-card">
+          <h2 class="game-title" style="font-size: 28px; margin-bottom: 14px;">اللعبة متوقفة</h2>
+          <p class="game-subtitle" style="margin-bottom: 18px;">استرح قليلاً يا أسطى ثم أكمل الطريق!</p>
+          <button id="btn-resume" class="primary-gold-btn" type="button">استكمال القيادة</button>
+          <button id="btn-pause-settings" class="secondary-bronze-btn" type="button">إعدادات الصوت</button>
+          <button id="btn-pause-menu" class="secondary-bronze-btn" type="button">القائمة الرئيسية</button>
+        </div>
+      </section>
+
+      <!-- Game Over Screen -->
+      <section id="screen-gameover" class="overlay-screen hidden" aria-label="انتهت الجولة">
+        <div class="menu-card">
+          <div id="gameover-new-record" class="new-record-badge hidden">رقم قياسي جديد!</div>
+          <h2 class="game-title" style="font-size: 28px; margin-bottom: 6px;">انتهت الجولة!</h2>
+          <p id="gameover-reason" class="game-subtitle" style="margin-bottom: 12px;">اصطدمت بعائق في الطريق</p>
+
+          <div class="stats-box">
+            <div class="stat-item">
+              <div class="stat-label">النتيجة النهائية</div>
+              <div id="gameover-score" class="stat-value">٠</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">العملات الذهبية</div>
+              <div id="gameover-coins" class="stat-value">٠</div>
+            </div>
+          </div>
+
+          <div class="stats-box single" style="margin-top: -6px;">
+            <div class="stat-item">
+              <div class="stat-label">أفضل نتيجة</div>
+              <div id="gameover-best" class="stat-value">٠</div>
+            </div>
+          </div>
+
+          <button id="btn-restart" class="primary-gold-btn" type="button">العب مرة أخرى</button>
+          <button id="btn-gameover-menu" class="secondary-bronze-btn" type="button">القائمة الرئيسية</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="js/phaser.min.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/scenes/BootScene.js"></script>
+  <script src="js/scenes/GameScene.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
