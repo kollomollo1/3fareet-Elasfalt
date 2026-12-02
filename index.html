@@ -50,19 +50,6 @@
         المسافة: <span id="hud-distance">٠</span> م &nbsp;|&nbsp; النقاط: <span id="hud-score">٠</span>
       </div>
 
-      <!-- Optional On-Screen Left/Right Touch Buttons -->
-      <div id="touch-controls" class="hidden">
-        <button id="btn-lane-left" class="lane-touch-btn" type="button" aria-label="تحرك يساراً">
-          <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-        </button>
-        <button id="btn-lane-right" class="lane-touch-btn" type="button" aria-label="تحرك يميناً">
-          <svg viewBox="0 0 24 24"><path d="M8.59 16.59 10 18l6-6-6-6-1.41 1.41L13.17 12z"/></svg>
-        </button>
-      </div>
-
-      <!-- Tuk-Tuk Driver Shout Speech Bubble -->
-      <div id="driver-shout-bubble" class="hidden" aria-live="polite">وسّع يابا!</div>
-
       <!-- Main Menu -->
       <section id="screen-menu" class="overlay-screen hidden" aria-label="القائمة الرئيسية">
         <div class="menu-card">
@@ -85,7 +72,7 @@
           <button id="btn-open-settings" class="secondary-bronze-btn" type="button">إعدادات الصوت</button>
 
           <p class="controls-hint">
-            اسحب يميناً أو يساراً للتبديل بين الحارات<br />
+            اضغط على يمين أو يسار الشاشة للتبديل بين الحارات<br />
             أو استخدم الأسهم و A / D على لوحة المفاتيح
           </p>
         </div>
@@ -104,11 +91,6 @@
           <div class="settings-row">
             <span class="settings-label">المؤثرات الصوتية</span>
             <button id="btn-toggle-sfx" class="toggle-pill" type="button">مفعل</button>
-          </div>
-
-          <div class="settings-row">
-            <span class="settings-label">أزرار اللمس الجانبية</span>
-            <button id="btn-toggle-touchbtns" class="toggle-pill" type="button">مفعل</button>
           </div>
 
           <button id="btn-close-settings" class="primary-gold-btn" type="button" style="margin-top: 12px;">حفظ والعودة</button>

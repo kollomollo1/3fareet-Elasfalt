@@ -1,7 +1,9 @@
 /**
- * GameScene: High-FPS 2.5D Egyptian Street Endless Runner.
- * Includes varied Egyptian shops/kiosks, bus-stop commuters, road traffic
- * (Egyptian taxis, cars, CTA buses), and driver voice shouts ('وسّع يابا!' / 'حاسب يخويا!').
+ * GameScene: High-FPS 2.5D Egyptian Village Endless Runner.
+ * - Rural dirt/gravel roadside surroundings, varied shops/kiosks, and Egyptian villagers
+ * - Diverse Egyptian vehicles (taxis, sedans, SUV, microbus, pickup truck, buses)
+ * - Tap anywhere left/right half of screen + keyboard controls
+ * - Mathematically guaranteed escape route on every spawn wave
  */
 class GameScene extends Phaser.Scene {
   constructor() {
@@ -16,10 +18,10 @@ class GameScene extends Phaser.Scene {
     this.H = GAME_CONFIG.HEIGHT;
     this.centerX = this.W * 0.5;
 
-    // 1. Pre-baked perspective street base (zero stencil mask overhead) + scrolling overlay
+    // 1. Pre-baked perspective rural street base + dynamic overlay
     this._createStreetLayers();
 
-    // 2. Initialize Object Pools (zero runtime allocations during gameplay)
+    // 2. Initialize Object Pools
     this._initSceneryPool();
     this._initPebblePool();
     this._initCoinPool();
@@ -30,7 +32,7 @@ class GameScene extends Phaser.Scene {
     // 3. Player Tuk-Tuk + contact shadow
     this._createPlayer();
 
-    // 4. Input bindings (Touch swipe + Keyboard)
+    // 4. Input bindings (Tap left/right half of screen + Keyboard)
     this._setupInput();
 
     // 5. Initial ambient street population for Menu preview
@@ -87,7 +89,6 @@ class GameScene extends Phaser.Scene {
       const dirtSrc = this.textures.get('village_dirt').getSourceImage();
       const rdSrc = this.textures.get('road_asphalt').getSourceImage();
 
-      // Natural Egyptian village dirt & gravel earth base
       ctx.fillStyle = '#b9966b';
       ctx.fillRect(0, 0, this.W, this.H);
 
@@ -105,7 +106,6 @@ class GameScene extends Phaser.Scene {
       const topHW = this.cfg.ROAD_TOP_HALF_W;
       const botHW = this.cfg.ROAD_BOTTOM_HALF_W;
 
-      // Soft dusty shoulder transition on both sides of the asphalt
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(this.centerX - topHW - 14, topY);
@@ -117,7 +117,6 @@ class GameScene extends Phaser.Scene {
       ctx.fill();
       ctx.restore();
 
-      // Clip & fill asphalt village road trapezoid (no white lines or painted curbs)
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(this.centerX - topHW, topY);
@@ -137,7 +136,6 @@ class GameScene extends Phaser.Scene {
         ctx.fillRect(0, 0, this.W, this.H);
       }
 
-      // Dusty sandy edges blending into the asphalt + sunlit road center
       const dustGrad = ctx.createLinearGradient(this.centerX - botHW, 0, this.centerX + botHW, 0);
       dustGrad.addColorStop(0, 'rgba(182, 149, 106, 0.72)');
       dustGrad.addColorStop(0.09, 'rgba(165, 134, 96, 0.22)');
@@ -150,7 +148,6 @@ class GameScene extends Phaser.Scene {
       ctx.fillStyle = dustGrad;
       ctx.fillRect(0, 0, this.W, this.H);
 
-      // Subtle worn tire track paths down the 3 lanes (natural cue without painted lines)
       ctx.strokeStyle = 'rgba(34, 28, 22, 0.12)';
       ctx.lineWidth = 14;
       for (const lf of this.cfg.LANE_FACTORS) {
@@ -176,8 +173,6 @@ class GameScene extends Phaser.Scene {
     const g = this.roadOverlayGfx;
     g.clear();
 
-    // Subtle natural earth & asphalt wear bands moving smoothly in perspective
-    // (No black/white curbs, no white dashed lines!)
     const numBlocks = 9;
     const blockSpan = 1 / numBlocks;
     const phaseFrac = (scrollPhase * numBlocks) % 1;
@@ -226,7 +221,6 @@ class GameScene extends Phaser.Scene {
         g.fillPath();
       }
 
-      // Soft uneven sandy edge shoulder (blending asphalt into village dirt)
       g.fillStyle(isDark ? 0xa9855a : 0xbd996d, 0.34);
       g.beginPath();
       g.moveTo(this.centerX - hw0 - cw0 * 0.7, y0);
@@ -300,12 +294,12 @@ class GameScene extends Phaser.Scene {
 
   _initObstaclePool() {
     this.obstaclePool = [];
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 16; i++) {
       const shadow = this.add.ellipse(0, 0, 78, 26, 0x120c06, 0.34).setVisible(false).setDepth(11);
-      const sprite = this.add.image(0, 0, 'pothole').setOrigin(0.5, 0.72).setVisible(false).setDepth(12);
+      const sprite = this.add.image(0, 0, 'rubble').setOrigin(0.5, 0.72).setVisible(false).setDepth(12);
       this.obstaclePool.push({
         active: false,
-        type: 'pothole',
+        type: 'rubble',
         z: 0,
         lane: 1,
         baseScale: 0.42,
@@ -327,7 +321,6 @@ class GameScene extends Phaser.Scene {
         lane: 1,
         driveFactor: 0.44,
         baseScale: 0.46,
-        shouted: false,
         sprite,
         shadow
       });
@@ -371,38 +364,15 @@ class GameScene extends Phaser.Scene {
   }
 
   /* =========================================================
-   * INPUT (SWIPE + KEYBOARD)
+   * INPUT (TAP ANYWHERE LEFT/RIGHT SCREEN HALF + KEYBOARD)
    * ========================================================= */
   _setupInput() {
-    this.swipeActive = false;
-    this.swipeStartX = 0;
-    this.swipeTriggered = false;
-
     this.input.on('pointerdown', (pointer) => {
       if (this.state !== 'playing') return;
-      this.swipeActive = true;
-      this.swipeStartX = pointer.x;
-      this.swipeTriggered = false;
-    });
-
-    this.input.on('pointermove', (pointer) => {
-      if (!this.swipeActive || this.swipeTriggered || this.state !== 'playing') return;
-      const dx = pointer.x - this.swipeStartX;
-      if (Math.abs(dx) >= 30) {
-        this.swipeTriggered = true;
-        this.moveLane(dx < 0 ? -1 : 1);
-      }
-    });
-
-    this.input.on('pointerup', (pointer) => {
-      if (this.swipeActive && !this.swipeTriggered && this.state === 'playing') {
-        const dx = pointer.x - this.swipeStartX;
-        if (Math.abs(dx) >= 20) {
-          this.moveLane(dx < 0 ? -1 : 1);
-        }
-      }
-      this.swipeActive = false;
-      this.swipeTriggered = false;
+      // Ignore taps inside the very top HUD bar
+      if (pointer.y < 85) return;
+      const dir = pointer.x < this.W * 0.5 ? -1 : 1;
+      this.moveLane(dir);
     });
 
     this.input.keyboard.on('keydown-LEFT', () => this.moveLane(-1));
@@ -437,14 +407,13 @@ class GameScene extends Phaser.Scene {
     this.distanceMeters = 0;
     this.coinsCollected = 0;
     this.score = 0;
-    this.obstacleTimer = 1.15;
-    this.trafficTimer = 1.65;
+    this.obstacleTimer = 1.25;
+    this.trafficTimer = 1.55;
     this.coinTimer = 0.35;
     this.sceneryTimer = 0.05;
     this.scenerySideToggle = -1;
     this.exhaustTimer = 0;
     this.hudSyncTimer = 0;
-    this.shoutCooldown = 0;
 
     this.currentLane = 1;
     const py = this.zToY(this.cfg.PLAYER_Z);
@@ -455,10 +424,6 @@ class GameScene extends Phaser.Scene {
     this.player.setRotation(0);
     this.player.setScale(this.playerBaseScale);
     this.player.clearTint();
-
-    if (window.EgyptUI && window.EgyptUI.hideShoutBubble) {
-      window.EgyptUI.hideShoutBubble();
-    }
 
     for (const c of this.coinPool) {
       c.active = false;
@@ -500,7 +465,6 @@ class GameScene extends Phaser.Scene {
     this._spawnSceneryProp(-1, 0.72, 'villagers_men_kids');
     this._spawnSceneryProp(1, 0.80, 'shop_juice');
 
-    // Scatter natural gravel pebbles along the village dirt edges
     for (let i = 0; i < 10; i++) {
       this._spawnPebbleCluster(i % 2 === 0 ? -1 : 1, 0.06 + i * 0.095);
     }
@@ -533,7 +497,6 @@ class GameScene extends Phaser.Scene {
     if (this.state !== 'playing') return;
     this.state = 'paused';
     window.EgyptAudio.stopEngine();
-    window.EgyptUI.hideShoutBubble();
     window.EgyptUI.showScreen('pause');
   }
 
@@ -569,12 +532,13 @@ class GameScene extends Phaser.Scene {
     const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
 
     let reason = 'اصطدمت بعائق في الطريق';
-    if (hitType === 'pothole') reason = 'سقط التوك توك في حفرة عميقة!';
-    else if (hitType === 'rubble') reason = 'اصطدمت بكومة ردم وحجارة!';
+    if (hitType === 'rubble') reason = 'اصطدمت بكومة ردم وحجارة!';
     else if (hitType === 'barrier') reason = 'اصطدمت بحاجز أعمال الطريق!';
-    else if (hitType === 'taxi_egypt') reason = 'اصطدمت بتاكسي القاهرة!';
-    else if (hitType === 'car_egypt') reason = 'اصطدمت بسيارة في الطريق!';
-    else if (hitType === 'bus_egypt') reason = 'اصطدمت بأتوبيس هيئة النقل العام!';
+    else if (hitType === 'taxi_egypt' || hitType === 'taxi_yellow') reason = 'اصطدمت بسيارة تاكسي!';
+    else if (hitType === 'microbus_egypt') reason = 'اصطدمت بميكروباص في الطريق!';
+    else if (hitType === 'pickup_egypt') reason = 'اصطدمت بسيارة ربع نقل!';
+    else if (hitType === 'bus_egypt' || hitType === 'bus_blue') reason = 'اصطدمت بأتوبيس في الطريق!';
+    else if (hitType && hitType.startsWith('car_')) reason = 'اصطدمت بسيارة في الطريق!';
 
     this.time.delayedCall(380, () => {
       if (this.state === 'gameover') {
@@ -589,7 +553,7 @@ class GameScene extends Phaser.Scene {
   }
 
   /* =========================================================
-   * SPAWNERS (COINS, OBSTACLES, TRAFFIC, SCENERY)
+   * SPAWNERS + MATHEMATICAL ESCAPE-ROUTE GUARANTEE
    * ========================================================= */
   _spawnSceneryProp(side, startZ, forcedKind) {
     const slot = this.sceneryPool.find((s) => !s.active);
@@ -674,43 +638,80 @@ class GameScene extends Phaser.Scene {
     }
   }
 
-  _getBlockedTopLanes(zMax) {
-    const blocked = new Set();
+  /**
+   * Simulates future z-positions across t = 0..4s to guarantee:
+   * 1) Never overlaps or rear-ends an existing obstacle/vehicle in the same lane.
+   * 2) At EVERY moment in time along the road, at least ONE of the 3 lanes stays wide open
+   *    (by >= 0.25 z-units) so the player ALWAYS has a clear escape path.
+   */
+  _canSafelySpawn(candidateLane, spawnZ, relFactor) {
+    const hazards = [];
     for (const o of this.obstaclePool) {
-      if (o.active && o.z < zMax) blocked.add(o.lane);
+      if (o.active) hazards.push({ lane: o.lane, z: o.z, factor: 1.0 });
     }
     for (const v of this.trafficPool) {
-      if (v.active && v.z < zMax) blocked.add(v.lane);
+      if (v.active) hazards.push({ lane: v.lane, z: v.z, factor: 1.0 - v.driveFactor });
     }
-    return blocked;
+
+    const vNew = Math.max(0.1, this.speed * relFactor);
+    const maxTime = (1.06 - spawnZ) / vNew;
+    const step = 0.14;
+
+    for (let t = 0; t <= maxTime; t += step) {
+      const zNew = spawnZ + vNew * t;
+      let lane0Blocked = candidateLane === 0;
+      let lane1Blocked = candidateLane === 1;
+      let lane2Blocked = candidateLane === 2;
+
+      for (const h of hazards) {
+        const zh = h.z + this.speed * h.factor * t;
+        if (zh > 1.08) continue;
+
+        const dz = Math.abs(zh - zNew);
+        // Prevent same-lane overlap/overtaking collision
+        if (h.lane === candidateLane && dz < 0.36) {
+          return false;
+        }
+        // Check if other lanes are blocked within generous escape window
+        if (dz < 0.26) {
+          if (h.lane === 0) lane0Blocked = true;
+          else if (h.lane === 1) lane1Blocked = true;
+          else if (h.lane === 2) lane2Blocked = true;
+        }
+      }
+
+      if (lane0Blocked && lane1Blocked && lane2Blocked) {
+        return false;
+      }
+    }
+    return true;
   }
 
   _spawnObstacleWave() {
-    const blocked = this._getBlockedTopLanes(0.30);
-    const freeLanes = [0, 1, 2].filter((l) => !blocked.has(l));
-    if (freeLanes.length <= 1) return; // Keep at least 1 lane clear
+    const lanes = [0, 1, 2];
+    Phaser.Utils.Array.Shuffle(lanes);
+    const types = ['rubble', 'barrier'];
 
-    const allowDouble = freeLanes.length >= 3 && this.elapsedSec > 16 && Math.random() < Math.min(0.4, 0.16 + this.elapsedSec * 0.004);
-    Phaser.Utils.Array.Shuffle(freeLanes);
-    const count = allowDouble ? 2 : 1;
+    // Pick at most 1 obstacle (or occasionally 2 if third lane is verified safe for the whole run)
+    const allowDouble = this.elapsedSec > 18 && Math.random() < Math.min(0.32, 0.12 + this.elapsedSec * 0.003);
+    const maxCount = allowDouble ? 2 : 1;
+    let spawned = 0;
 
-    const types = ['pothole', 'rubble', 'barrier'];
-    for (let i = 0; i < count; i++) {
+    for (const lane of lanes) {
+      if (spawned >= maxCount) break;
+      if (!this._canSafelySpawn(lane, -0.06, 1.0)) continue;
+
       const slot = this.obstaclePool.find((o) => !o.active);
       if (!slot) break;
       const type = types[Math.floor(Math.random() * types.length)];
       slot.active = true;
       slot.type = type;
-      slot.lane = freeLanes[i];
-      slot.z = -0.05;
+      slot.lane = lane;
+      slot.z = -0.06;
       slot.sprite.setTexture(type);
       slot.sprite.setVisible(true);
 
-      if (type === 'pothole') {
-        slot.baseScale = 0.42;
-        slot.sprite.setOrigin(0.5, 0.55);
-        slot.shadow.setVisible(false);
-      } else if (type === 'rubble') {
+      if (type === 'rubble') {
         slot.baseScale = 0.43;
         slot.sprite.setOrigin(0.5, 0.72);
         slot.shadow.setVisible(true);
@@ -719,50 +720,42 @@ class GameScene extends Phaser.Scene {
         slot.sprite.setOrigin(0.5, 0.78);
         slot.shadow.setVisible(true);
       }
-    }
-
-    const safeLane = freeLanes[count];
-    if (safeLane !== undefined && Math.random() < 0.55) {
-      this._spawnCoinLine(safeLane, -0.08, 4, 0.052);
+      spawned++;
     }
   }
 
   _spawnTrafficVehicle() {
-    const blocked = this._getBlockedTopLanes(0.36);
-    const freeLanes = [0, 1, 2].filter((l) => !blocked.has(l));
-    if (freeLanes.length <= 1) return; // Always guarantee open passing lane
+    const vehicles = [
+      { type: 'taxi_egypt', driveFactor: 0.45, baseScale: 0.46 },
+      { type: 'taxi_yellow', driveFactor: 0.44, baseScale: 0.46 },
+      { type: 'car_egypt', driveFactor: 0.48, baseScale: 0.46 },
+      { type: 'car_red', driveFactor: 0.50, baseScale: 0.46 },
+      { type: 'car_gold', driveFactor: 0.47, baseScale: 0.46 },
+      { type: 'car_green', driveFactor: 0.46, baseScale: 0.46 },
+      { type: 'car_silver', driveFactor: 0.48, baseScale: 0.47 },
+      { type: 'microbus_egypt', driveFactor: 0.42, baseScale: 0.47 },
+      { type: 'pickup_egypt', driveFactor: 0.40, baseScale: 0.47 },
+      { type: 'bus_egypt', driveFactor: 0.36, baseScale: 0.50 },
+      { type: 'bus_blue', driveFactor: 0.35, baseScale: 0.50 }
+    ];
+    const spec = vehicles[Math.floor(Math.random() * vehicles.length)];
+    const relFactor = 1.0 - spec.driveFactor;
 
-    const lane = freeLanes[Math.floor(Math.random() * freeLanes.length)];
+    const lanes = [0, 1, 2];
+    Phaser.Utils.Array.Shuffle(lanes);
+    const chosenLane = lanes.find((ln) => this._canSafelySpawn(ln, -0.09, relFactor));
+    if (chosenLane === undefined) return;
+
     const slot = this.trafficPool.find((v) => !v.active);
     if (!slot) return;
 
-    const roll = Math.random();
-    let type = 'taxi_egypt';
-    let driveFactor = 0.45;
-    let baseScale = 0.48;
-
-    if (roll < 0.42) {
-      type = 'taxi_egypt';
-      driveFactor = 0.46;
-      baseScale = 0.46;
-    } else if (roll < 0.76) {
-      type = 'car_egypt';
-      driveFactor = 0.48;
-      baseScale = 0.46;
-    } else {
-      type = 'bus_egypt';
-      driveFactor = 0.36;
-      baseScale = 0.50;
-    }
-
     slot.active = true;
-    slot.type = type;
-    slot.lane = lane;
-    slot.z = -0.08;
-    slot.driveFactor = driveFactor;
-    slot.baseScale = baseScale;
-    slot.shouted = false;
-    slot.sprite.setTexture(type);
+    slot.type = spec.type;
+    slot.lane = chosenLane;
+    slot.z = -0.09;
+    slot.driveFactor = spec.driveFactor;
+    slot.baseScale = spec.baseScale;
+    slot.sprite.setTexture(spec.type);
     slot.sprite.setVisible(true);
     slot.shadow.setVisible(true);
   }
@@ -780,21 +773,17 @@ class GameScene extends Phaser.Scene {
   }
 
   _spawnCoinPattern() {
-    const blocked = this._getBlockedTopLanes(0.28);
-    const freeLanes = [0, 1, 2].filter((l) => !blocked.has(l));
+    // Prefer placing coins in a lane that is clear near the top
+    const freeLanes = [0, 1, 2].filter((ln) => {
+      for (const o of this.obstaclePool) if (o.active && o.lane === ln && o.z < 0.25) return false;
+      for (const v of this.trafficPool) if (v.active && v.lane === ln && v.z < 0.30) return false;
+      return true;
+    });
     if (freeLanes.length === 0) return;
 
-    const pattern = Math.random();
-    if (pattern < 0.65 || freeLanes.length === 1) {
-      const lane = freeLanes[Math.floor(Math.random() * freeLanes.length)];
-      const count = 5 + Math.floor(Math.random() * 3);
-      this._spawnCoinLine(lane, -0.06, count, 0.05);
-    } else {
-      const l1 = freeLanes[0];
-      const l2 = freeLanes[1];
-      this._spawnCoinLine(l1, -0.06, 4, 0.055);
-      this._spawnCoinLine(l2, -0.06, 4, 0.055);
-    }
+    const lane = freeLanes[Math.floor(Math.random() * freeLanes.length)];
+    const count = 5 + Math.floor(Math.random() * 3);
+    this._spawnCoinLine(lane, -0.06, count, 0.05);
   }
 
   _spawnBurst(x, y, count, color, speed) {
@@ -815,18 +804,6 @@ class GameScene extends Phaser.Scene {
       slot.node.setPosition(x, y);
       slot.node.setVisible(true);
     }
-  }
-
-  _triggerDriverShout() {
-    if (this.shoutCooldown > 0) return;
-    this.shoutCooldown = 2.2;
-
-    const useHaseb = Math.random() < 0.38;
-    const variant = useHaseb ? 'haseb' : 'wassa';
-    const text = useHaseb ? 'حاسب يخويا!' : 'وسّع يابا!';
-
-    window.EgyptAudio.playDriverShout(variant);
-    window.EgyptUI.showShoutBubble(text, (this.playerX / this.W) * 100);
   }
 
   /* =========================================================
@@ -860,9 +837,7 @@ class GameScene extends Phaser.Scene {
       return;
     }
 
-    // 1. Speed progression & scoring
     this.elapsedSec += dt;
-    if (this.shoutCooldown > 0) this.shoutCooldown -= dt;
     this.speed = Math.min(this.cfg.MAX_SPEED, this.cfg.START_SPEED + this.elapsedSec * this.cfg.SPEED_RAMP_PER_SEC);
     this.distanceMeters += this.speed * dt * 42;
     this.score += this.speed * dt * 32;
@@ -870,7 +845,6 @@ class GameScene extends Phaser.Scene {
     const speedRatio = (this.speed - this.cfg.START_SPEED) / (this.cfg.MAX_SPEED - this.cfg.START_SPEED);
     window.EgyptAudio.updateEngineSpeed(speedRatio);
 
-    // 2. Silky-smooth player lane switching + subtle suspension sway
     const py = this.zToY(this.cfg.PLAYER_Z);
     this.playerTargetX = this.laneXAtY(this.currentLane, py);
     const dx = this.playerTargetX - this.playerX;
@@ -889,34 +863,31 @@ class GameScene extends Phaser.Scene {
       this._spawnBurst(this.playerX - 20, py + 12, 1, 0x9b8c7a, 18);
     }
 
-    // 3. Spawning obstacles, Egyptian road traffic, & coins
     this.obstacleTimer -= dt;
     if (this.obstacleTimer <= 0) {
       this._spawnObstacleWave();
-      const minGap = Math.max(0.95, 1.8 - speedRatio * 0.6);
+      const minGap = Math.max(1.05, 1.9 - speedRatio * 0.6);
       this.obstacleTimer = minGap + Math.random() * 0.55;
     }
 
     this.trafficTimer -= dt;
     if (this.trafficTimer <= 0) {
       this._spawnTrafficVehicle();
-      const minTrafficGap = Math.max(1.25, 2.35 - speedRatio * 0.75);
-      this.trafficTimer = minTrafficGap + Math.random() * 0.85;
+      const minTrafficGap = Math.max(1.1, 2.0 - speedRatio * 0.65);
+      this.trafficTimer = minTrafficGap + Math.random() * 0.7;
     }
 
     this.coinTimer -= dt;
     if (this.coinTimer <= 0) {
       this._spawnCoinPattern();
-      this.coinTimer = 1.25 + Math.random() * 0.75;
+      this.coinTimer = 1.2 + Math.random() * 0.7;
     }
 
-    // 4. Update obstacles, traffic vehicles (with driver shout check), coins, & FX
     this._updateObstacles(dt);
     this._updateTraffic(dt);
     this._updateCoins(dt, tSec);
     this._updateFx(dt);
 
-    // 5. Throttled DOM HUD update (~15 Hz)
     this.hudSyncTimer -= dt;
     if (this.hudSyncTimer <= 0) {
       this.hudSyncTimer = 0.065;
@@ -999,16 +970,11 @@ class GameScene extends Phaser.Scene {
       const sc = this.scaleAtY(y) * o.baseScale;
 
       o.sprite.setPosition(x, y);
-      if (o.type === 'pothole') {
-        o.sprite.setScale(sc, sc * 0.74);
-        o.sprite.setDepth(12 + o.z * 20);
-      } else {
-        o.sprite.setScale(sc);
-        o.sprite.setDepth(25 + o.z * 50);
-        o.shadow.setPosition(x, y + 6 * this.scaleAtY(y));
-        o.shadow.setSize(o.sprite.displayWidth * 0.85, 20 * this.scaleAtY(y));
-        o.shadow.setDepth(24 + o.z * 50);
-      }
+      o.sprite.setScale(sc);
+      o.sprite.setDepth(25 + o.z * 50);
+      o.shadow.setPosition(x, y + 6 * this.scaleAtY(y));
+      o.shadow.setSize(o.sprite.displayWidth * 0.85, 20 * this.scaleAtY(y));
+      o.shadow.setDepth(24 + o.z * 50);
 
       if (Math.abs(o.z - pz) < zWin) {
         const laneDist = Math.abs(this.playerX - x);
@@ -1028,7 +994,6 @@ class GameScene extends Phaser.Scene {
     for (const v of this.trafficPool) {
       if (!v.active) continue;
 
-      // Traffic drives forward slower than Tuk-Tuk, so Tuk-Tuk overtakes them smoothly
       const relSpeed = this.speed * (1 - v.driveFactor);
       v.z += relSpeed * dt;
       if (v.z > 1.22) {
@@ -1051,22 +1016,10 @@ class GameScene extends Phaser.Scene {
       v.shadow.setSize(v.sprite.displayWidth * 0.88, 26 * persp);
       v.shadow.setDepth(29 + v.z * 52);
 
-      const roadHW = this.roadHalfWidthAtY(y);
-      const laneDist = Math.abs(this.playerX - x);
-
-      // Driver shouts ('وسّع يابا!' / 'حاسب يخويا!') when closing in on or brushing past a vehicle!
-      if (!v.shouted) {
-        const approachingSameLane = v.z > 0.56 && v.z < pz - 0.07 && laneDist < roadHW * 0.34;
-        const brushingCloseSide = Math.abs(v.z - pz) < 0.14 && laneDist < roadHW * 0.72;
-        if (approachingSameLane || brushingCloseSide) {
-          v.shouted = true;
-          this._triggerDriverShout();
-        }
-      }
-
-      // Collision check with vehicle
       if (Math.abs(v.z - pz) < zWin) {
-        const hitHalfW = roadHW * 0.27;
+        const roadHW = this.roadHalfWidthAtY(y);
+        const laneDist = Math.abs(this.playerX - x);
+        const hitHalfW = roadHW * 0.26;
         if (laneDist < hitHalfW) {
           this._triggerGameOver(v.type);
           return;

@@ -24,7 +24,6 @@ class BootScene extends Phaser.Scene {
     this.load.image('pebbles', 'assets/images/pebbles.png');
     this.load.image('tuktuk', 'assets/images/tuktuk.png');
     this.load.image('coin_5g', 'assets/images/coin_5g.png');
-    this.load.image('pothole', 'assets/images/pothole.png');
     this.load.image('rubble', 'assets/images/rubble.png');
     this.load.image('barrier', 'assets/images/barrier.png');
     this.load.image('lamp', 'assets/images/lamp.png');
@@ -33,10 +32,20 @@ class BootScene extends Phaser.Scene {
     this.load.image('shop_grocery', 'assets/images/shop_grocery.png');
     this.load.image('signpost', 'assets/images/signpost.png');
 
-    // New Egyptian traffic & varied street shops / bus-stop commuters
+    // Diverse Egyptian road vehicles
     this.load.image('taxi_egypt', 'assets/images/taxi_egypt.png');
+    this.load.image('taxi_yellow', 'assets/images/taxi_yellow.png');
     this.load.image('car_egypt', 'assets/images/car_egypt.png');
+    this.load.image('car_red', 'assets/images/car_red.png');
+    this.load.image('car_gold', 'assets/images/car_gold.png');
+    this.load.image('car_green', 'assets/images/car_green.png');
+    this.load.image('car_silver', 'assets/images/car_silver.png');
+    this.load.image('microbus_egypt', 'assets/images/microbus_egypt.png');
+    this.load.image('pickup_egypt', 'assets/images/pickup_egypt.png');
     this.load.image('bus_egypt', 'assets/images/bus_egypt.png');
+    this.load.image('bus_blue', 'assets/images/bus_blue.png');
+
+    // Sidewalk shops, kiosks & Egyptian villagers
     this.load.image('kiosk_snacks', 'assets/images/kiosk_snacks.png');
     this.load.image('shop_cafe', 'assets/images/shop_cafe.png');
     this.load.image('shop_juice', 'assets/images/shop_juice.png');

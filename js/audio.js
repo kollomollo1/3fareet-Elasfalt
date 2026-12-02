@@ -1,6 +1,6 @@
 /**
- * EgyptAudio: Procedural Web Audio API synthesizer + decoded Egyptian Arabic voice shouts
- * ('وسع يابا!' & 'حاسب يخويا!') + Tuk-Tuk horn, engine, tabla/oud music, and SFX.
+ * EgyptAudio: Procedural Web Audio API synthesizer for Tuk-Tuk engine,
+ * Egyptian tabla + oud background groove, coin chimes, crashes, and UI clicks.
  */
 (function (global) {
   const STORAGE_MUSIC_KEY = 'tuktuk_music_muted';
@@ -12,7 +12,6 @@
       this.masterGain = null;
       this.musicGain = null;
       this.sfxGain = null;
-      this.voiceGain = null;
       this.engineGain = null;
       this.engineOsc = null;
       this.engineSubOsc = null;
@@ -22,10 +21,6 @@
       this.musicStep = 0;
       this.isPlayingMusic = false;
       this.isEngineRunning = false;
-
-      this.voiceBuffers = {};
-      this.voiceLoading = false;
-      this.lastShoutTime = 0;
 
       this.musicMuted = localStorage.getItem(STORAGE_MUSIC_KEY) === 'true';
       this.sfxMuted = localStorage.getItem(STORAGE_SFX_KEY) === 'true';
@@ -48,35 +43,10 @@
         this.sfxGain = this.ctx.createGain();
         this.sfxGain.gain.value = this.sfxMuted ? 0 : 0.72;
         this.sfxGain.connect(this.masterGain);
-
-        this.voiceGain = this.ctx.createGain();
-        this.voiceGain.gain.value = this.sfxMuted ? 0 : 1.35;
-        this.voiceGain.connect(this.masterGain);
-
-        this._preloadVoices();
       }
 
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
-      }
-    }
-
-    async _preloadVoices() {
-      if (this.voiceLoading || !this.ctx) return;
-      this.voiceLoading = true;
-      const clips = {
-        wassa: 'assets/audio/wassa_yaba.mp3',
-        haseb: 'assets/audio/haseb_yakhouya.mp3'
-      };
-      for (const [key, url] of Object.entries(clips)) {
-        try {
-          const resp = await fetch(url);
-          if (!resp.ok) continue;
-          const arrBuf = await resp.arrayBuffer();
-          this.voiceBuffers[key] = await this.ctx.decodeAudioData(arrBuf);
-        } catch (_) {
-          // Will fallback to HTMLAudioElement if fetch/decode unavailable
-        }
       }
     }
 
@@ -93,9 +63,6 @@
       localStorage.setItem(STORAGE_SFX_KEY, String(this.sfxMuted));
       if (this.sfxGain && this.ctx) {
         this.sfxGain.gain.setTargetAtTime(this.sfxMuted ? 0 : 0.72, this.ctx.currentTime, 0.04);
-      }
-      if (this.voiceGain && this.ctx) {
-        this.voiceGain.gain.setTargetAtTime(this.sfxMuted ? 0 : 1.35, this.ctx.currentTime, 0.04);
       }
     }
 
@@ -211,70 +178,6 @@
       gain.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + 0.1);
-    }
-
-    playHorn() {
-      this.init();
-      if (!this.ctx || this.sfxMuted) return;
-      const now = this.ctx.currentTime;
-      // Classic Egyptian Tuk-Tuk double-honk ("peep-peep!")
-      [0, 0.14].forEach((offset) => {
-        const osc = this.ctx.createOscillator();
-        const osc2 = this.ctx.createOscillator();
-        const filter = this.ctx.createBiquadFilter();
-        const gain = this.ctx.createGain();
-        const t = now + offset;
-        osc.type = 'sawtooth';
-        osc2.type = 'square';
-        osc.frequency.setValueAtTime(495, t);
-        osc2.frequency.setValueAtTime(622, t);
-        filter.type = 'bandpass';
-        filter.frequency.value = 1150;
-        filter.Q.value = 2.0;
-        gain.gain.setValueAtTime(0.001, t);
-        gain.gain.linearRampToValueAtTime(0.26, t + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-        osc.connect(filter);
-        osc2.connect(filter);
-        filter.connect(gain);
-        gain.connect(this.sfxGain);
-        osc.start(t);
-        osc2.start(t);
-        osc.stop(t + 0.12);
-        osc2.stop(t + 0.12);
-      });
-    }
-
-    playDriverShout(variant) {
-      this.init();
-      if (this.sfxMuted) return;
-
-      const nowMs = performance.now();
-      if (nowMs - this.lastShoutTime < 1900) return;
-      this.lastShoutTime = nowMs;
-
-      // Play quick horn right before shouting
-      this.playHorn();
-
-      const key = variant === 'haseb' ? 'haseb' : 'wassa';
-      const buf = this.voiceBuffers[key];
-
-      if (this.ctx && buf) {
-        const src = this.ctx.createBufferSource();
-        src.buffer = buf;
-        // Slight energetic pitch boost so it sounds urgent/shouting
-        src.playbackRate.value = 1.04;
-        src.connect(this.voiceGain);
-        src.start(this.ctx.currentTime + 0.08);
-      } else {
-        // Fallback to HTML5 Audio or Web Speech API
-        try {
-          const url = key === 'haseb' ? 'assets/audio/haseb_yakhouya.mp3' : 'assets/audio/wassa_yaba.mp3';
-          const el = new Audio(url);
-          el.volume = 1.0;
-          el.play().catch(() => {});
-        } catch (_) {}
-      }
     }
 
     playCoin() {

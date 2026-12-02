@@ -1,5 +1,5 @@
 /**
- * EgyptUI: Manages Arabic RTL HTML overlays, HUD counters, touch controls,
+ * EgyptUI: Manages Arabic RTL HTML overlays, HUD counters,
  * settings toggles, and localStorage high-score persistence.
  */
 (function (global) {
@@ -18,9 +18,6 @@
         hudScore: document.getElementById('hud-score'),
         btnHudMusic: document.getElementById('btn-hud-music'),
         btnHudPause: document.getElementById('btn-hud-pause'),
-        touchControls: document.getElementById('touch-controls'),
-        btnLaneLeft: document.getElementById('btn-lane-left'),
-        btnLaneRight: document.getElementById('btn-lane-right'),
 
         screenMenu: document.getElementById('screen-menu'),
         menuHighscore: document.getElementById('menu-highscore'),
@@ -30,7 +27,6 @@
         screenSettings: document.getElementById('screen-settings'),
         btnToggleMusic: document.getElementById('btn-toggle-music'),
         btnToggleSfx: document.getElementById('btn-toggle-sfx'),
-        btnToggleTouchBtns: document.getElementById('btn-toggle-touchbtns'),
         btnCloseSettings: document.getElementById('btn-close-settings'),
 
         screenPause: document.getElementById('screen-pause'),
@@ -45,13 +41,9 @@
         gameoverCoins: document.getElementById('gameover-coins'),
         gameoverBest: document.getElementById('gameover-best'),
         btnRestart: document.getElementById('btn-restart'),
-        btnGameOverMenu: document.getElementById('btn-gameover-menu'),
-        shoutBubble: document.getElementById('driver-shout-bubble')
+        btnGameOverMenu: document.getElementById('btn-gameover-menu')
       };
 
-      this.shoutTimer = null;
-
-      this.showTouchBtns = localStorage.getItem(GAME_CONFIG.STORAGE_TOUCH_BTNS) !== 'false';
       this.settingsReturnScreen = 'menu';
       this.callbacks = {
         onStart: null,
@@ -102,7 +94,7 @@
 
     showScreen(name) {
       const {
-        hud, hudScoreBadge, touchControls,
+        hud, hudScoreBadge,
         screenMenu, screenSettings, screenPause, screenGameOver
       } = this.els;
 
@@ -114,9 +106,7 @@
       if (name === 'gameplay') {
         hud.classList.remove('hidden');
         hudScoreBadge.classList.remove('hidden');
-        touchControls.classList.toggle('hidden', !this.showTouchBtns);
       } else {
-        touchControls.classList.add('hidden');
         if (name === 'menu') {
           hud.classList.add('hidden');
           hudScoreBadge.classList.add('hidden');
@@ -142,7 +132,6 @@
     }
 
     showGameOver({ score, coins, isNewRecord, reason }) {
-      this.hideShoutBubble();
       this.syncHighScoreUI();
       this.els.gameoverScore.textContent = toArabicNumerals(score);
       this.els.gameoverCoins.textContent = toArabicNumerals(coins);
@@ -150,26 +139,6 @@
       this.els.gameoverReason.textContent = reason || 'اصطدمت بعائق في الطريق';
       this.els.gameoverNewRecord.classList.toggle('hidden', !isNewRecord);
       this.showScreen('gameover');
-    }
-
-    showShoutBubble(text, xPercent) {
-      const el = this.els.shoutBubble;
-      if (!el) return;
-      el.textContent = text;
-      el.style.left = `${Math.max(22, Math.min(78, xPercent || 50))}%`;
-      el.classList.remove('hidden');
-      el.style.animation = 'none';
-      void el.offsetWidth;
-      el.style.animation = '';
-      if (this.shoutTimer) clearTimeout(this.shoutTimer);
-      this.shoutTimer = setTimeout(() => {
-        el.classList.add('hidden');
-      }, 1350);
-    }
-
-    hideShoutBubble() {
-      if (this.shoutTimer) clearTimeout(this.shoutTimer);
-      if (this.els.shoutBubble) this.els.shoutBubble.classList.add('hidden');
     }
 
     syncAudioUI() {
@@ -182,9 +151,6 @@
 
       this.els.btnToggleSfx.textContent = sfxMuted ? 'صامت' : 'مفعل';
       this.els.btnToggleSfx.classList.toggle('off', sfxMuted);
-
-      this.els.btnToggleTouchBtns.textContent = this.showTouchBtns ? 'مفعل' : 'مخفي';
-      this.els.btnToggleTouchBtns.classList.toggle('off', !this.showTouchBtns);
     }
 
     _bindEvents() {
@@ -232,13 +198,6 @@
         this.syncAudioUI();
       });
 
-      this.els.btnToggleTouchBtns.addEventListener('click', () => {
-        this.showTouchBtns = !this.showTouchBtns;
-        localStorage.setItem(GAME_CONFIG.STORAGE_TOUCH_BTNS, String(this.showTouchBtns));
-        audio.playClick();
-        this.syncAudioUI();
-      });
-
       this.els.btnHudPause.addEventListener('click', () => {
         audio.playClick();
         if (this.callbacks.onPause) this.callbacks.onPause();
@@ -263,18 +222,6 @@
         audio.playClick();
         if (this.callbacks.onReturnMenu) this.callbacks.onReturnMenu();
       });
-
-      // Touch buttons (use pointerdown for zero mobile input lag)
-      const bindTouchBtn = (btn, dir) => {
-        btn.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (dir === 'left' && this.callbacks.onMoveLeft) this.callbacks.onMoveLeft();
-          if (dir === 'right' && this.callbacks.onMoveRight) this.callbacks.onMoveRight();
-        });
-      };
-      bindTouchBtn(this.els.btnLaneLeft, 'left');
-      bindTouchBtn(this.els.btnLaneRight, 'right');
     }
   }
 
