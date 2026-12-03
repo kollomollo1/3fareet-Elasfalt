@@ -20,6 +20,9 @@
         btnHudPause: document.getElementById('btn-hud-pause'),
 
         screenMenu: document.getElementById('screen-menu'),
+        menuHeroImg: document.getElementById('menu-hero-img'),
+        menuSkinPlate: document.getElementById('menu-skin-plate'),
+        tuktukPicker: document.getElementById('tuktuk-picker'),
         menuHighscore: document.getElementById('menu-highscore'),
         btnPlay: document.getElementById('btn-play'),
         btnOpenSettings: document.getElementById('btn-open-settings'),
@@ -52,12 +55,78 @@
         onRestart: null,
         onReturnMenu: null,
         onMoveLeft: null,
-        onMoveRight: null
+        onMoveRight: null,
+        onSelectSkin: null
       };
 
+      const skins = GAME_CONFIG.PLAYER_TUKTUK_SKINS || [];
+      const savedSkin = localStorage.getItem(GAME_CONFIG.STORAGE_TUKTUK_SKIN);
+      this.selectedSkin = skins.some((s) => s.key === savedSkin) ? savedSkin : (skins[0] ? skins[0].key : 'player_tuktuk_1');
+
+      this._renderSkinPicker();
       this._bindEvents();
       this.syncAudioUI();
       this.syncHighScoreUI();
+      this.syncSkinUI();
+    }
+
+    getSelectedSkin() {
+      return this.selectedSkin;
+    }
+
+    selectSkin(skinKey) {
+      const skins = GAME_CONFIG.PLAYER_TUKTUK_SKINS || [];
+      if (!skins.some((s) => s.key === skinKey)) return;
+      this.selectedSkin = skinKey;
+      localStorage.setItem(GAME_CONFIG.STORAGE_TUKTUK_SKIN, skinKey);
+      this.syncSkinUI();
+      if (this.callbacks.onSelectSkin) {
+        this.callbacks.onSelectSkin(skinKey);
+      }
+    }
+
+    _renderSkinPicker() {
+      const container = this.els.tuktukPicker;
+      if (!container) return;
+      const skins = GAME_CONFIG.PLAYER_TUKTUK_SKINS || [];
+      container.innerHTML = '';
+      skins.forEach((skin, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tuktuk-option';
+        btn.dataset.skinKey = skin.key;
+        btn.title = skin.plate;
+        btn.setAttribute('aria-label', `توك توك ${idx + 1} - ${skin.plate}`);
+        const img = document.createElement('img');
+        img.src = skin.img;
+        img.alt = skin.plate;
+        btn.appendChild(img);
+        btn.addEventListener('click', () => {
+          global.EgyptAudio.playClick();
+          this.selectSkin(skin.key);
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    syncSkinUI() {
+      const skins = GAME_CONFIG.PLAYER_TUKTUK_SKINS || [];
+      const active = skins.find((s) => s.key === this.selectedSkin) || skins[0];
+      if (!active) return;
+      if (this.els.menuHeroImg) {
+        this.els.menuHeroImg.src = active.img;
+      }
+      if (this.els.menuSkinPlate) {
+        this.els.menuSkinPlate.textContent = `اللوحة: ${active.plate}`;
+      }
+      if (this.els.tuktukPicker) {
+        const buttons = this.els.tuktukPicker.querySelectorAll('.tuktuk-option');
+        buttons.forEach((b) => {
+          const isSelected = b.dataset.skinKey === active.key;
+          b.classList.toggle('active', isSelected);
+          b.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+        });
+      }
     }
 
     setCallbacks(cbs) {

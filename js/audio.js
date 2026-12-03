@@ -24,6 +24,7 @@
 
       this.musicMuted = localStorage.getItem(STORAGE_MUSIC_KEY) === 'true';
       this.sfxMuted = localStorage.getItem(STORAGE_SFX_KEY) === 'true';
+      this.lastHornKind = null;
     }
 
     init() {
@@ -235,6 +236,128 @@
       filter.connect(noiseGain);
       noiseGain.connect(this.sfxGain);
       noise.start(now);
+    }
+
+    /**
+     * Play one of several distinct Egyptian street horn sounds.
+     * @param {'sedan'|'taxi'|'bus'|'truck'|'moto'|'tuktuk'} [category]
+     * @param {number} [pan=0] Stereo pan (-1 .. +1)
+     * @param {number} [volScale=1] Distance attenuation (0.3 .. 1.0)
+     */
+    playVehicleHorn(category, pan = 0, volScale = 1) {
+      this.init();
+      if (!this.ctx || this.sfxMuted) return;
+
+      const stylesByCategory = {
+        sedan: ['sedan_double', 'sedan_single'],
+        taxi: ['taxi_triplet', 'sedan_double', 'tuktuk_chirp'],
+        bus: ['bus_airhorn', 'bus_double_air'],
+        truck: ['truck_klaxon', 'bus_airhorn'],
+        moto: ['moto_chirp', 'moto_double'],
+        tuktuk: ['tuktuk_chirp', 'taxi_triplet']
+      };
+
+      const allKinds = [
+        'sedan_double',
+        'sedan_single',
+        'taxi_triplet',
+        'bus_airhorn',
+        'bus_double_air',
+        'truck_klaxon',
+        'moto_chirp',
+        'moto_double',
+        'tuktuk_chirp'
+      ];
+
+      let pool = (category && stylesByCategory[category]) ? stylesByCategory[category].slice() : allKinds;
+      if (pool.length > 1 && this.lastHornKind) {
+        const filtered = pool.filter((k) => k !== this.lastHornKind);
+        if (filtered.length > 0) pool = filtered;
+      }
+      const kind = pool[Math.floor(Math.random() * pool.length)];
+      this.lastHornKind = kind;
+
+      const now = this.ctx.currentTime;
+      const clampedVol = Math.max(0.25, Math.min(1.0, volScale));
+      const clampedPan = Math.max(-0.85, Math.min(0.85, pan));
+
+      let dest = this.sfxGain;
+      if (typeof this.ctx.createStereoPanner === 'function') {
+        const panner = this.ctx.createStereoPanner();
+        panner.pan.setValueAtTime(clampedPan, now);
+        panner.connect(this.sfxGain);
+        dest = panner;
+      }
+
+      if (kind === 'sedan_double') {
+        this._hornBlast(dest, now, { freqs: [392, 493.88], dur: 0.11, vol: 0.22 * clampedVol, type: 'sawtooth', filterFreq: 1250 });
+        this._hornBlast(dest, now + 0.17, { freqs: [392, 493.88], dur: 0.24, vol: 0.24 * clampedVol, type: 'sawtooth', filterFreq: 1250, drop: 0.97 });
+      } else if (kind === 'sedan_single') {
+        this._hornBlast(dest, now, { freqs: [349.23, 440], dur: 0.28, vol: 0.23 * clampedVol, type: 'sawtooth', filterFreq: 1120, drop: 0.96 });
+      } else if (kind === 'taxi_triplet') {
+        this._hornBlast(dest, now, { freqs: [523.25, 659.25], dur: 0.085, vol: 0.20 * clampedVol, type: 'sawtooth', filterFreq: 1550 });
+        this._hornBlast(dest, now + 0.13, { freqs: [523.25, 659.25], dur: 0.085, vol: 0.20 * clampedVol, type: 'sawtooth', filterFreq: 1550 });
+        this._hornBlast(dest, now + 0.26, { freqs: [587.33, 739.99], dur: 0.20, vol: 0.22 * clampedVol, type: 'sawtooth', filterFreq: 1650, drop: 0.97 });
+      } else if (kind === 'bus_airhorn') {
+        this._hornBlast(dest, now, { freqs: [138.59, 174.61, 207.65], dur: 0.46, vol: 0.28 * clampedVol, type: 'sawtooth', filterFreq: 720, attack: 0.03, drop: 0.95 });
+      } else if (kind === 'bus_double_air') {
+        this._hornBlast(dest, now, { freqs: [146.83, 185.00], dur: 0.16, vol: 0.26 * clampedVol, type: 'sawtooth', filterFreq: 760, attack: 0.02 });
+        this._hornBlast(dest, now + 0.23, { freqs: [146.83, 185.00], dur: 0.34, vol: 0.28 * clampedVol, type: 'sawtooth', filterFreq: 760, attack: 0.025, drop: 0.95 });
+      } else if (kind === 'truck_klaxon') {
+        this._hornBlast(dest, now, { freqs: [207.65, 261.63], dur: 0.22, vol: 0.25 * clampedVol, type: 'square', filterFreq: 880, attack: 0.015, drop: 0.94 });
+        this._hornBlast(dest, now + 0.28, { freqs: [207.65, 261.63], dur: 0.14, vol: 0.22 * clampedVol, type: 'square', filterFreq: 880, attack: 0.015 });
+      } else if (kind === 'moto_chirp') {
+        this._hornBlast(dest, now, { freqs: [740], dur: 0.12, vol: 0.17 * clampedVol, type: 'square', filterFreq: 1850, drop: 0.98 });
+      } else if (kind === 'moto_double') {
+        this._hornBlast(dest, now, { freqs: [698.46], dur: 0.075, vol: 0.16 * clampedVol, type: 'square', filterFreq: 1750 });
+        this._hornBlast(dest, now + 0.12, { freqs: [783.99], dur: 0.095, vol: 0.17 * clampedVol, type: 'square', filterFreq: 1850 });
+      } else {
+        // tuktuk_chirp
+        this._hornBlast(dest, now, { freqs: [466.16, 587.33], dur: 0.09, vol: 0.20 * clampedVol, type: 'sawtooth', filterFreq: 1450 });
+        this._hornBlast(dest, now + 0.14, { freqs: [466.16, 587.33], dur: 0.16, vol: 0.21 * clampedVol, type: 'sawtooth', filterFreq: 1450, drop: 0.96 });
+      }
+    }
+
+    _hornBlast(dest, startTime, opts) {
+      const {
+        freqs,
+        dur = 0.18,
+        vol = 0.22,
+        type = 'sawtooth',
+        filterFreq = 1200,
+        attack = 0.012,
+        drop = 1.0
+      } = opts;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(filterFreq, startTime);
+      filter.Q.setValueAtTime(1.6, startTime);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.linearRampToValueAtTime(vol, startTime + attack);
+      gain.gain.setValueAtTime(vol * 0.92, startTime + Math.max(attack, dur - 0.035));
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+
+      filter.connect(gain);
+      gain.connect(dest);
+
+      const perOscScale = 1 / Math.sqrt(freqs.length);
+      freqs.forEach((f) => {
+        const osc = this.ctx.createOscillator();
+        const oscGain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f, startTime);
+        if (drop !== 1.0) {
+          osc.frequency.exponentialRampToValueAtTime(f * drop, startTime + dur);
+        }
+        oscGain.gain.setValueAtTime(perOscScale, startTime);
+        osc.connect(oscGain);
+        oscGain.connect(filter);
+        osc.start(startTime);
+        osc.stop(startTime + dur + 0.02);
+      });
     }
 
     startMusic() {

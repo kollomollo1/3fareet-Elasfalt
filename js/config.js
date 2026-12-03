@@ -20,6 +20,18 @@
     HEIGHT: 1080,
     STORAGE_HIGHSCORE: 'tuktuk_egypt_highscore',
     STORAGE_TOUCH_BTNS: 'tuktuk_show_touch_btns',
+    STORAGE_TUKTUK_SKIN: 'tuktuk_player_skin',
+
+    PLAYER_TUKTUK_SKINS: [
+      { key: 'player_tuktuk_1', plate: 'الباشا', img: 'assets/images/player_tuktuk_1.png' },
+      { key: 'player_tuktuk_2', plate: 'وحش الأسفلت', img: 'assets/images/player_tuktuk_2.png' },
+      { key: 'player_tuktuk_3', plate: 'العفريت', img: 'assets/images/player_tuktuk_3.png' },
+      { key: 'player_tuktuk_4', plate: 'مفيش نمرة', img: 'assets/images/player_tuktuk_4.png' },
+      { key: 'player_tuktuk_5', plate: 'الباشا', img: 'assets/images/player_tuktuk_5.png' },
+      { key: 'player_tuktuk_6', plate: 'وحش الأسفلت', img: 'assets/images/player_tuktuk_6.png' },
+      { key: 'player_tuktuk_7', plate: 'العفريت', img: 'assets/images/player_tuktuk_7.png' },
+      { key: 'player_tuktuk_8', plate: 'مفيش نمرة', img: 'assets/images/player_tuktuk_8.png' }
+    ],
 
     // 2.5D Perspective parameters matching reference screenshot
     HORIZON_Y: 0,

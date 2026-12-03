@@ -336,18 +336,20 @@ class GameScene extends Phaser.Scene {
     this.trafficPool = [];
     for (let i = 0; i < 12; i++) {
       const shadow = this.add.ellipse(0, 0, 108, 36, 0x120c06, 0.42).setVisible(false).setDepth(28);
-      const sprite = this.add.image(0, 0, 'taxi_egypt').setOrigin(0.5, 0.82).setVisible(false).setDepth(29);
+      const sprite = this.add.image(0, 0, 'taxi_white').setOrigin(0.5, 0.88).setVisible(false).setDepth(29);
       this.trafficPool.push({
         active: false,
-        type: 'taxi_egypt',
+        type: 'taxi_white',
         z: 0,
         lane: 1,
-        driveFactor: 0.44,
+        driveFactor: 0.46,
         baseScale: 0.46,
         sprite,
         shadow
       });
     }
+    this.vehicleBag = [];
+    this.lastVehicleType = null;
   }
 
   _initFxPool() {
@@ -373,17 +375,26 @@ class GameScene extends Phaser.Scene {
   _createPlayer() {
     const startY = this.zToY(this.cfg.PLAYER_Z);
     const startX = this.laneXAtY(1, startY);
+    const initialSkin = (window.EgyptUI && window.EgyptUI.getSelectedSkin()) || 'player_tuktuk_1';
 
     this.playerShadow = this.add.ellipse(startX, startY + 14, 112, 40, 0x110b06, 0.46).setDepth(78);
-    this.player = this.add.image(startX, startY, 'tuktuk').setOrigin(0.5, 0.78).setDepth(80);
+    this.player = this.add.image(startX, startY, initialSkin).setOrigin(0.5, 0.78).setDepth(80);
     const desiredW = 122;
-    this.playerBaseScale = desiredW / this.player.width;
+    this.playerBaseScale = desiredW / Math.max(1, this.player.width);
     this.player.setScale(this.playerBaseScale);
 
     this.currentLane = 1;
     this.playerX = startX;
     this.playerTargetX = startX;
     this.playerTilt = 0;
+  }
+
+  setPlayerSkin(skinKey) {
+    if (!this.player || !this.textures.exists(skinKey)) return;
+    this.player.setTexture(skinKey);
+    const desiredW = 122;
+    this.playerBaseScale = desiredW / Math.max(1, this.player.width);
+    this.player.setScale(this.playerBaseScale);
   }
 
   /* =========================================================
@@ -431,6 +442,9 @@ class GameScene extends Phaser.Scene {
     this.coinsCollected = 0;
     this.score = 0;
     this.trafficTimer = 1.15;
+    this.vehicleBag = [];
+    this.lastVehicleType = null;
+    this.hornTimer = 2.6 + Math.random() * 2.2;
     this.coinTimer = 0.35;
     this.sceneryTimer = 0.05;
     this.scenerySideToggle = -1;
@@ -587,11 +601,15 @@ class GameScene extends Phaser.Scene {
     const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
 
     let reason = 'اصطدمت بعائق في الطريق';
-    if (hitType === 'taxi_egypt' || hitType === 'taxi_yellow' || hitType === 'taxi_black') reason = 'اصطدمت بسيارة تاكسي!';
-    else if (hitType === 'microbus_egypt' || hitType === 'microbus_coaster') reason = 'اصطدمت بميكروباص في الطريق!';
-    else if (hitType === 'pickup_egypt') reason = 'اصطدمت بسيارة ربع نقل!';
+    if (hitType && hitType.startsWith('taxi_')) reason = 'اصطدمت بسيارة تاكسي!';
+    else if (hitType === 'van_suzuki_white') reason = 'اصطدمت بسوزوكي فان في الطريق!';
+    else if (hitType && hitType.startsWith('pickup_')) reason = 'اصطدمت بسيارة ربع نقل!';
+    else if (hitType && hitType.startsWith('truck_')) reason = 'اصطدمت بعربية نقل في الطريق!';
+    else if (hitType === 'bus_school_yellow') reason = 'اصطدمت بأتوبيس مدرسي!';
     else if (hitType && hitType.startsWith('bus_')) reason = 'اصطدمت بأتوبيس في الطريق!';
     else if (hitType && hitType.startsWith('moto_')) reason = 'اصطدمت بموتوسيكل في الطريق!';
+    else if (hitType && hitType.startsWith('tuktuk_')) reason = 'اصطدمت بتوك توك في الطريق!';
+    else if (hitType && hitType.startsWith('tricycle_')) reason = 'اصطدمت بتروسيكل في الطريق!';
     else if (hitType && hitType.startsWith('car_')) reason = 'اصطدمت بسيارة ملاكي في الطريق!';
 
     this.crashMenuTimer = this.time.delayedCall(1420, () => {
@@ -804,55 +822,121 @@ class GameScene extends Phaser.Scene {
     return true;
   }
 
+  _getTrafficSpecs() {
+    if (!this._trafficSpecs) {
+      this._trafficSpecs = [
+        // Taxi & Private Cars / SUVs / Van
+        { type: 'taxi_white', driveFactor: 0.47, desiredW: 120, originY: 0.89 },
+        { type: 'car_chevy_grey', driveFactor: 0.48, desiredW: 120, originY: 0.89 },
+        { type: 'car_elantra_red', driveFactor: 0.49, desiredW: 120, originY: 0.89 },
+        { type: 'car_corolla_white', driveFactor: 0.48, desiredW: 120, originY: 0.89 },
+        { type: 'car_sportage_blue', driveFactor: 0.47, desiredW: 126, originY: 0.89 },
+        { type: 'car_nissan_silver', driveFactor: 0.48, desiredW: 118, originY: 0.89 },
+        { type: 'car_logan_yellow', driveFactor: 0.46, desiredW: 118, originY: 0.89 },
+        { type: 'car_lancer_grey', driveFactor: 0.49, desiredW: 120, originY: 0.89 },
+        { type: 'van_suzuki_white', driveFactor: 0.43, desiredW: 112, originY: 0.89 },
+        { type: 'car_mg_maroon', driveFactor: 0.48, desiredW: 126, originY: 0.89 },
+        { type: 'car_mercedes_black', driveFactor: 0.50, desiredW: 122, originY: 0.89 },
+        { type: 'car_byd_blue', driveFactor: 0.49, desiredW: 120, originY: 0.89 },
+
+        // Buses (أتوبيسات)
+        { type: 'bus_ramses_1', driveFactor: 0.35, desiredW: 124, originY: 0.90 },
+        { type: 'bus_ramses_2', driveFactor: 0.36, desiredW: 132, originY: 0.89 },
+        { type: 'bus_mcv_white', driveFactor: 0.37, desiredW: 130, originY: 0.89 },
+        { type: 'bus_school_yellow', driveFactor: 0.35, desiredW: 132, originY: 0.89 },
+        { type: 'bus_scania_white', driveFactor: 0.37, desiredW: 130, originY: 0.89 },
+        { type: 'bus_naql_aam_red', driveFactor: 0.34, desiredW: 132, originY: 0.89 },
+
+        // Trucks & Pickups (نقل وربع نقل)
+        { type: 'truck_box_white', driveFactor: 0.39, desiredW: 128, originY: 0.89 },
+        { type: 'truck_sacks_folk', driveFactor: 0.38, desiredW: 132, originY: 0.89 },
+        { type: 'truck_dump_sand', driveFactor: 0.37, desiredW: 132, originY: 0.89 },
+        { type: 'pickup_toyota_white', driveFactor: 0.43, desiredW: 124, originY: 0.88 },
+        { type: 'pickup_chevy_white', driveFactor: 0.43, desiredW: 124, originY: 0.88 },
+        { type: 'truck_gas_blue', driveFactor: 0.40, desiredW: 124, originY: 0.89 },
+
+        // Motorcycles (موتوسيكلات)
+        { type: 'moto_red_hoodie', driveFactor: 0.53, desiredW: 60, originY: 0.93 },
+        { type: 'moto_black_rider', driveFactor: 0.52, desiredW: 58, originY: 0.93 },
+        { type: 'moto_red_helmet', driveFactor: 0.54, desiredW: 56, originY: 0.93 },
+        { type: 'moto_grey_scooter', driveFactor: 0.50, desiredW: 56, originY: 0.93 },
+        { type: 'moto_sport_rider', driveFactor: 0.55, desiredW: 60, originY: 0.93 },
+
+        // Tuk-Tuks & Tricycles (توك توك وتروسيكل)
+        { type: 'tuktuk_yellow', driveFactor: 0.45, desiredW: 102, originY: 0.91 },
+        { type: 'tuktuk_black', driveFactor: 0.46, desiredW: 102, originY: 0.91 },
+        { type: 'tricycle_red', driveFactor: 0.43, desiredW: 108, originY: 0.91 },
+        { type: 'tricycle_blue_pne', driveFactor: 0.42, desiredW: 108, originY: 0.91 }
+      ];
+    }
+    return this._trafficSpecs;
+  }
+
+  _drawNextVehicleSpec() {
+    if (!this.vehicleBag || this.vehicleBag.length === 0) {
+      this.vehicleBag = this._getTrafficSpecs().slice();
+      Phaser.Utils.Array.Shuffle(this.vehicleBag);
+      // Avoid immediate repeat across bag boundaries
+      if (this.lastVehicleType && this.vehicleBag.length > 1 && this.vehicleBag[this.vehicleBag.length - 1].type === this.lastVehicleType) {
+        const swapIdx = Math.floor(Math.random() * (this.vehicleBag.length - 1));
+        const lastIdx = this.vehicleBag.length - 1;
+        [this.vehicleBag[swapIdx], this.vehicleBag[lastIdx]] = [this.vehicleBag[lastIdx], this.vehicleBag[swapIdx]];
+      }
+    }
+    return this.vehicleBag.pop();
+  }
+
   _spawnTrafficVehicle() {
-    const vehicles = [
-      // Taxis (تاكسيات)
-      { type: 'taxi_egypt', driveFactor: 0.46, desiredW: 126 },
-      { type: 'taxi_yellow', driveFactor: 0.45, desiredW: 126 },
-      { type: 'taxi_black', driveFactor: 0.44, desiredW: 124 },
-      // Private cars & SUVs (ملاكي بأنواعها)
-      { type: 'car_egypt', driveFactor: 0.48, desiredW: 126 },
-      { type: 'car_gold', driveFactor: 0.46, desiredW: 126 },
-      { type: 'car_silver', driveFactor: 0.49, desiredW: 128 },
-      { type: 'car_black', driveFactor: 0.48, desiredW: 122 },
-      { type: 'car_green', driveFactor: 0.50, desiredW: 128 },
-      { type: 'car_hatch_silver', driveFactor: 0.47, desiredW: 124 },
-      // Microbuses & pickup (ميكروباص وربع نقل)
-      { type: 'microbus_egypt', driveFactor: 0.42, desiredW: 88 },
-      { type: 'microbus_coaster', driveFactor: 0.40, desiredW: 132 },
-      { type: 'pickup_egypt', driveFactor: 0.41, desiredW: 126 },
-      // Buses (أتوبيسات)
-      { type: 'bus_egypt', driveFactor: 0.36, desiredW: 102 },
-      { type: 'bus_blue', driveFactor: 0.35, desiredW: 108 },
-      { type: 'bus_silver', driveFactor: 0.37, desiredW: 106 },
-      { type: 'bus_solaris', driveFactor: 0.35, desiredW: 106 },
-      // Motorcycles (موتوسيكلات)
-      { type: 'moto_sport', driveFactor: 0.54, desiredW: 42 },
-      { type: 'moto_classic', driveFactor: 0.52, desiredW: 42 },
-      { type: 'moto_scooter', driveFactor: 0.50, desiredW: 52 },
-      { type: 'moto_silver', driveFactor: 0.49, desiredW: 66 }
-    ];
-    const spec = vehicles[Math.floor(Math.random() * vehicles.length)];
+    const slot = this.trafficPool.find((v) => !v.active);
+    if (!slot) return;
+
+    const spec = this._drawNextVehicleSpec();
     const relFactor = 1.0 - spec.driveFactor;
 
     const lanes = [0, 1, 2];
     Phaser.Utils.Array.Shuffle(lanes);
     const chosenLane = lanes.find((ln) => this._canSafelySpawn(ln, -0.09, relFactor));
-    if (chosenLane === undefined) return;
+    if (chosenLane === undefined) {
+      // Return unused spec to a random position in the bag so every vehicle still appears
+      const insertAt = Math.floor(Math.random() * (this.vehicleBag.length + 1));
+      this.vehicleBag.splice(insertAt, 0, spec);
+      return;
+    }
 
-    const slot = this.trafficPool.find((v) => !v.active);
-    if (!slot) return;
-
+    this.lastVehicleType = spec.type;
     slot.active = true;
     slot.type = spec.type;
     slot.lane = chosenLane;
     slot.z = -0.09;
     slot.driveFactor = spec.driveFactor;
     slot.sprite.setTexture(spec.type);
-    slot.sprite.setOrigin(0.5, spec.type.startsWith('moto_') ? 0.93 : 0.88);
+    slot.sprite.setOrigin(0.5, spec.originY || 0.89);
     slot.baseScale = spec.desiredW / Math.max(1, slot.sprite.width);
     slot.sprite.setVisible(true);
     slot.shadow.setVisible(true);
+  }
+
+  _hornCategoryForType(type) {
+    if (!type) return 'sedan';
+    if (type.startsWith('bus_')) return 'bus';
+    if (type.startsWith('truck_') || type.startsWith('pickup_')) return 'truck';
+    if (type.startsWith('moto_')) return 'moto';
+    if (type.startsWith('tuktuk_') || type.startsWith('tricycle_')) return 'tuktuk';
+    if (type.startsWith('taxi_') || type.startsWith('van_')) return 'taxi';
+    return 'sedan';
+  }
+
+  _triggerAmbientHorn() {
+    if (!window.EgyptAudio || window.EgyptAudio.sfxMuted) return false;
+    const candidates = this.trafficPool.filter((v) => v.active && v.z > 0.14 && v.z < 0.86);
+    if (candidates.length === 0) return false;
+
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    const pan = (chosen.lane - 1) * 0.45;
+    const distRatio = Phaser.Math.Clamp((chosen.z - 0.14) / 0.72, 0, 1);
+    const volScale = 0.45 + 0.55 * distRatio;
+    window.EgyptAudio.playVehicleHorn(this._hornCategoryForType(chosen.type), pan, volScale);
+    return true;
   }
 
   _spawnCoinLine(lane, startZ, count, zStep) {
@@ -981,6 +1065,15 @@ class GameScene extends Phaser.Scene {
     if (this.coinTimer <= 0) {
       this._spawnCoinPattern();
       this.coinTimer = 1.2 + Math.random() * 0.7;
+    }
+
+    this.hornTimer -= dt;
+    if (this.hornTimer <= 0) {
+      if (this._triggerAmbientHorn()) {
+        this.hornTimer = 3.2 + Math.random() * 4.4;
+      } else {
+        this.hornTimer = 0.8 + Math.random() * 0.6;
+      }
     }
 
     this._updateTraffic(dt);

@@ -61,6 +61,10 @@
       onMoveRight: () => {
         const gs = getGameScene();
         if (gs) gs.moveLane(1);
+      },
+      onSelectSkin: (skinKey) => {
+        const gs = getGameScene();
+        if (gs) gs.setPlayerSkin(skinKey);
       }
     });
 

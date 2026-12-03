@@ -23,6 +23,9 @@ class BootScene extends Phaser.Scene {
     this.load.image('village_dirt', 'assets/images/village_dirt.jpg');
     this.load.image('pebbles', 'assets/images/pebbles.png');
     this.load.image('tuktuk', 'assets/images/tuktuk.png');
+    for (let i = 1; i <= 8; i++) {
+      this.load.image(`player_tuktuk_${i}`, `assets/images/player_tuktuk_${i}.png`);
+    }
     this.load.image('coin_egp', 'assets/images/coin_egp.png');
     this.load.image('lamp', 'assets/images/lamp.png');
     this.load.image('vendor_cart', 'assets/images/vendor_cart.png');
@@ -37,27 +40,44 @@ class BootScene extends Phaser.Scene {
     this.load.image('sign_kfs', 'assets/images/sign_kfs.png');
     this.load.image('sign_seatbelt', 'assets/images/sign_seatbelt.png');
 
-    // Diverse real-photo road vehicles (taxis, cars, SUVs, microbuses, pickup, buses, motorcycles)
-    this.load.image('taxi_egypt', 'assets/images/taxi_egypt.png');
-    this.load.image('taxi_yellow', 'assets/images/taxi_yellow.png');
-    this.load.image('taxi_black', 'assets/images/taxi_black.png');
-    this.load.image('car_egypt', 'assets/images/car_egypt.png');
-    this.load.image('car_gold', 'assets/images/car_gold.png');
-    this.load.image('car_green', 'assets/images/car_green.png');
-    this.load.image('car_silver', 'assets/images/car_silver.png');
-    this.load.image('car_black', 'assets/images/car_black.png');
-    this.load.image('car_hatch_silver', 'assets/images/car_hatch_silver.png');
-    this.load.image('microbus_egypt', 'assets/images/microbus_egypt.png');
-    this.load.image('microbus_coaster', 'assets/images/microbus_coaster.png');
-    this.load.image('pickup_egypt', 'assets/images/pickup_egypt.png');
-    this.load.image('bus_egypt', 'assets/images/bus_egypt.png');
-    this.load.image('bus_blue', 'assets/images/bus_blue.png');
-    this.load.image('bus_silver', 'assets/images/bus_silver.png');
-    this.load.image('bus_solaris', 'assets/images/bus_solaris.png');
-    this.load.image('moto_sport', 'assets/images/moto_sport.png');
-    this.load.image('moto_classic', 'assets/images/moto_classic.png');
-    this.load.image('moto_scooter', 'assets/images/moto_scooter.png');
-    this.load.image('moto_silver', 'assets/images/moto_silver.png');
+    // Diverse Egyptian road vehicles (33 vehicles across taxis, buses, trucks, pickups, vans, cars, SUVs, motos, tuktuks, tricycles)
+    this.load.image('taxi_white', 'assets/images/taxi_white.png');
+    this.load.image('car_chevy_grey', 'assets/images/car_chevy_grey.png');
+    this.load.image('car_elantra_red', 'assets/images/car_elantra_red.png');
+    this.load.image('car_corolla_white', 'assets/images/car_corolla_white.png');
+    this.load.image('car_sportage_blue', 'assets/images/car_sportage_blue.png');
+    this.load.image('car_nissan_silver', 'assets/images/car_nissan_silver.png');
+    this.load.image('car_logan_yellow', 'assets/images/car_logan_yellow.png');
+    this.load.image('car_lancer_grey', 'assets/images/car_lancer_grey.png');
+    this.load.image('car_mg_maroon', 'assets/images/car_mg_maroon.png');
+    this.load.image('car_mercedes_black', 'assets/images/car_mercedes_black.png');
+    this.load.image('car_byd_blue', 'assets/images/car_byd_blue.png');
+    this.load.image('van_suzuki_white', 'assets/images/van_suzuki_white.png');
+
+    this.load.image('bus_ramses_1', 'assets/images/bus_ramses_1.png');
+    this.load.image('bus_ramses_2', 'assets/images/bus_ramses_2.png');
+    this.load.image('bus_mcv_white', 'assets/images/bus_mcv_white.png');
+    this.load.image('bus_school_yellow', 'assets/images/bus_school_yellow.png');
+    this.load.image('bus_scania_white', 'assets/images/bus_scania_white.png');
+    this.load.image('bus_naql_aam_red', 'assets/images/bus_naql_aam_red.png');
+
+    this.load.image('truck_box_white', 'assets/images/truck_box_white.png');
+    this.load.image('truck_sacks_folk', 'assets/images/truck_sacks_folk.png');
+    this.load.image('truck_dump_sand', 'assets/images/truck_dump_sand.png');
+    this.load.image('truck_gas_blue', 'assets/images/truck_gas_blue.png');
+    this.load.image('pickup_toyota_white', 'assets/images/pickup_toyota_white.png');
+    this.load.image('pickup_chevy_white', 'assets/images/pickup_chevy_white.png');
+
+    this.load.image('moto_red_hoodie', 'assets/images/moto_red_hoodie.png');
+    this.load.image('moto_black_rider', 'assets/images/moto_black_rider.png');
+    this.load.image('moto_red_helmet', 'assets/images/moto_red_helmet.png');
+    this.load.image('moto_grey_scooter', 'assets/images/moto_grey_scooter.png');
+    this.load.image('moto_sport_rider', 'assets/images/moto_sport_rider.png');
+
+    this.load.image('tuktuk_yellow', 'assets/images/tuktuk_yellow.png');
+    this.load.image('tuktuk_black', 'assets/images/tuktuk_black.png');
+    this.load.image('tricycle_red', 'assets/images/tricycle_red.png');
+    this.load.image('tricycle_blue_pne', 'assets/images/tricycle_blue_pne.png');
 
     // Sidewalk shops, kiosks & Egyptian villagers
     this.load.image('kiosk_snacks', 'assets/images/kiosk_snacks.png');
