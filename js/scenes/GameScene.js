@@ -442,10 +442,17 @@ class GameScene extends Phaser.Scene {
     this.playerX = this.laneXAtY(1, py);
     this.playerTargetX = this.playerX;
     this.playerTilt = 0;
+    this.crash = null;
+    if (this.crashMenuTimer) {
+      this.crashMenuTimer.remove(false);
+      this.crashMenuTimer = null;
+    }
+    this.player.setOrigin(0.5, 0.78);
     this.player.setPosition(this.playerX, py);
     this.player.setRotation(0);
     this.player.setScale(this.playerBaseScale);
     this.player.clearTint();
+    this.playerShadow.setScale(1, 1).setAlpha(0.46);
 
     for (const c of this.coinPool) {
       c.active = false;
@@ -534,16 +541,47 @@ class GameScene extends Phaser.Scene {
     window.EgyptUI.showScreen('menu');
   }
 
-  _triggerGameOver(hitType) {
+  _triggerGameOver(hitType, hitX) {
     if (this.state !== 'playing') return;
-    this.state = 'gameover';
+    this.state = 'crashing';
     window.EgyptAudio.stopEngine();
     window.EgyptAudio.playCrash();
 
-    this.cameras.main.shake(180, 0.008);
+    this.cameras.main.shake(240, 0.011);
     const py = this.zToY(this.cfg.PLAYER_Z);
-    this._spawnBurst(this.playerX, py - 12, 14, 0xf2b738, 130);
-    this._spawnBurst(this.playerX, py - 12, 10, 0x8f7a62, 100);
+    this._spawnBurst(this.playerX, py - 12, 16, 0xf2b738, 145);
+    this._spawnBurst(this.playerX, py - 12, 12, 0x8f7a62, 110);
+
+    // Switch origin to center of mass so flips/tumbles look physically natural
+    const offsetCenterY = this.player.displayHeight * (0.78 - 0.5);
+    const centerGroundY = py - offsetCenterY;
+    this.player.setOrigin(0.5, 0.5);
+    this.player.setPosition(this.playerX, centerGroundY);
+
+    // Bounce laterally away from impact (or toward road center if near edges)
+    let dir = 1;
+    if (typeof hitX === 'number' && Math.abs(this.playerX - hitX) > 6) {
+      dir = this.playerX >= hitX ? 1 : -1;
+    } else {
+      dir = this.playerX >= this.centerX ? -1 : 1;
+    }
+
+    this.crash = {
+      t: 0,
+      duration: 1.38,
+      x: this.playerX,
+      groundY: centerGroundY,
+      shadowGroundY: py + 14,
+      height: 0,
+      vx: dir * (115 + Math.random() * 35),
+      vh: 560,
+      gravity: 1380,
+      angle: this.playerTilt,
+      angVel: dir * 9.8,
+      bounces: 0,
+      curbMinX: 90,
+      curbMaxX: this.W - 90
+    };
 
     const finalScore = Math.floor(this.score);
     const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
@@ -555,8 +593,9 @@ class GameScene extends Phaser.Scene {
     else if (hitType === 'bus_egypt' || hitType === 'bus_blue') reason = 'اصطدمت بأتوبيس في الطريق!';
     else if (hitType && hitType.startsWith('car_')) reason = 'اصطدمت بسيارة في الطريق!';
 
-    this.time.delayedCall(380, () => {
-      if (this.state === 'gameover') {
+    this.crashMenuTimer = this.time.delayedCall(1420, () => {
+      if (this.state === 'crashing' || this.state === 'gameover') {
+        this.state = 'gameover';
         window.EgyptUI.showGameOver({
           score: finalScore,
           coins: this.coinsCollected,
@@ -565,6 +604,59 @@ class GameScene extends Phaser.Scene {
         });
       }
     });
+  }
+
+  _updateCrash(dt) {
+    const c = this.crash;
+    if (!c) return;
+    c.t += dt;
+
+    // Parabolic height & gravity
+    c.vh -= c.gravity * dt;
+    c.height += c.vh * dt;
+
+    // Horizontal motion with curb bounce and friction
+    c.x += c.vx * dt;
+    if (c.x < c.curbMinX) {
+      c.x = c.curbMinX;
+      c.vx = Math.abs(c.vx) * 0.65;
+      c.angVel *= -0.7;
+    } else if (c.x > c.curbMaxX) {
+      c.x = c.curbMaxX;
+      c.vx = -Math.abs(c.vx) * 0.65;
+      c.angVel *= -0.7;
+    }
+
+    // Ground bounce restitution
+    if (c.height <= 0) {
+      c.height = 0;
+      if (Math.abs(c.vh) > 95 && c.bounces < 3) {
+        c.vh = Math.abs(c.vh) * 0.44;
+        c.vx *= 0.72;
+        c.angVel *= 0.52;
+        c.bounces += 1;
+        this.cameras.main.shake(90, 0.004);
+        this._spawnBurst(c.x, c.shadowGroundY - 8, 8, 0xcab08d, 75);
+      } else {
+        c.vh = 0;
+        c.vx *= Math.exp(-8 * dt);
+        c.angVel *= Math.exp(-10 * dt);
+      }
+    }
+
+    c.angle += c.angVel * dt;
+
+    // Pop slightly in scale when airborne, squash slightly on impact
+    const heightScale = 1 + Math.min(0.14, c.height * 0.0011);
+    this.player.setPosition(c.x, c.groundY - c.height);
+    this.player.setRotation(c.angle);
+    this.player.setScale(this.playerBaseScale * heightScale);
+
+    // Shadow stays on road beneath the airborne tuk-tuk
+    const shadowShrink = Math.max(0.45, 1 - c.height / 240);
+    this.playerShadow.setPosition(c.x, c.shadowGroundY);
+    this.playerShadow.setScale(shadowShrink, shadowShrink);
+    this.playerShadow.setAlpha(0.46 * shadowShrink);
   }
 
   /* =========================================================
@@ -789,7 +881,14 @@ class GameScene extends Phaser.Scene {
 
     if (this.state === 'paused') return;
 
-    const activeSpeed = this.state === 'playing' ? this.speed : (this.state === 'menu' ? 0.14 : 0);
+    const activeSpeed =
+      this.state === 'playing'
+        ? this.speed
+        : this.state === 'crashing' && this.crash
+          ? this.speed * Math.max(0, 1 - this.crash.t / 0.65)
+          : this.state === 'menu'
+            ? 0.14
+            : 0;
     this.scrollPhase += activeSpeed * dt;
 
     this._drawScrollingStreet(this.scrollPhase);
@@ -803,6 +902,12 @@ class GameScene extends Phaser.Scene {
       const bob = Math.sin(tSec * 3.2) * 1.1;
       this.player.setPosition(this.centerX, py + bob);
       this.playerShadow.setPosition(this.centerX, py + 14);
+      return;
+    }
+
+    if (this.state === 'crashing') {
+      this._updateCrash(dt);
+      this._updateFx(dt);
       return;
     }
 
@@ -951,7 +1056,7 @@ class GameScene extends Phaser.Scene {
         const laneDist = Math.abs(this.playerX - x);
         const hitHalfW = roadHW * 0.26;
         if (laneDist < hitHalfW) {
-          this._triggerGameOver(v.type);
+          this._triggerGameOver(v.type, x);
           return;
         }
       }
