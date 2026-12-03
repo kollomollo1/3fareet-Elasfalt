@@ -481,13 +481,13 @@ class GameScene extends Phaser.Scene {
 
   _prepopulateScenery() {
     this._spawnSceneryProp(-1, 0.08, 'kiosk_snacks');
-    this._spawnSceneryProp(1, 0.14, 'bus_stop_people');
-    this._spawnSceneryProp(-1, 0.28, 'villagers_galabiya_abaya');
-    this._spawnSceneryProp(1, 0.36, 'shop_cafe');
-    this._spawnSceneryProp(-1, 0.50, 'shop_grocery');
-    this._spawnSceneryProp(1, 0.58, 'villagers_women_kids');
-    this._spawnSceneryProp(-1, 0.72, 'villagers_men_kids');
-    this._spawnSceneryProp(1, 0.80, 'shop_juice');
+    this._spawnSceneryProp(1, 0.14, 'sign_highway');
+    this._spawnSceneryProp(-1, 0.26, 'villagers_galabiya_abaya');
+    this._spawnSceneryProp(1, 0.34, 'shop_cafe');
+    this._spawnSceneryProp(-1, 0.46, 'signpost');
+    this._spawnSceneryProp(1, 0.56, 'villagers_women_kids');
+    this._spawnSceneryProp(-1, 0.68, 'shop_grocery');
+    this._spawnSceneryProp(1, 0.78, 'sign_slow');
 
     for (let i = 0; i < 10; i++) {
       this._spawnPebbleCluster(i % 2 === 0 ? -1 : 1, 0.06 + i * 0.095);
@@ -587,11 +587,12 @@ class GameScene extends Phaser.Scene {
     const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
 
     let reason = 'اصطدمت بعائق في الطريق';
-    if (hitType === 'taxi_egypt' || hitType === 'taxi_yellow') reason = 'اصطدمت بسيارة تاكسي!';
-    else if (hitType === 'microbus_egypt') reason = 'اصطدمت بميكروباص في الطريق!';
+    if (hitType === 'taxi_egypt' || hitType === 'taxi_yellow' || hitType === 'taxi_black') reason = 'اصطدمت بسيارة تاكسي!';
+    else if (hitType === 'microbus_egypt' || hitType === 'microbus_coaster') reason = 'اصطدمت بميكروباص في الطريق!';
     else if (hitType === 'pickup_egypt') reason = 'اصطدمت بسيارة ربع نقل!';
-    else if (hitType === 'bus_egypt' || hitType === 'bus_blue') reason = 'اصطدمت بأتوبيس في الطريق!';
-    else if (hitType && hitType.startsWith('car_')) reason = 'اصطدمت بسيارة في الطريق!';
+    else if (hitType && hitType.startsWith('bus_')) reason = 'اصطدمت بأتوبيس في الطريق!';
+    else if (hitType && hitType.startsWith('moto_')) reason = 'اصطدمت بموتوسيكل في الطريق!';
+    else if (hitType && hitType.startsWith('car_')) reason = 'اصطدمت بسيارة ملاكي في الطريق!';
 
     this.crashMenuTimer = this.time.delayedCall(1420, () => {
       if (this.state === 'crashing' || this.state === 'gameover') {
@@ -679,7 +680,12 @@ class GameScene extends Phaser.Scene {
       'vendor_cart',
       'pedestrians_waiting',
       'lamp',
-      'signpost'
+      'signpost',
+      'sign_quseir',
+      'sign_slow',
+      'sign_highway',
+      'sign_kfs',
+      'sign_seatbelt'
     ];
     const kind = forcedKind || kinds[Math.floor(Math.random() * kinds.length)];
 
@@ -697,11 +703,18 @@ class GameScene extends Phaser.Scene {
       slot.baseScale = 0.34;
       slot.sprite.setFlipX(side === -1);
       slot.sprite.setOrigin(0.5, 0.94);
-    } else if (kind === 'signpost') {
-      slot.offsetFromCurb = 28;
-      slot.baseScale = 0.35;
+    } else if (kind === 'signpost' || kind === 'sign_quseir' || kind === 'sign_slow' || kind === 'sign_seatbelt') {
+      slot.offsetFromCurb = 26;
+      const desiredSignW = kind === 'sign_quseir' ? 58 : 68;
+      slot.baseScale = desiredSignW / Math.max(1, slot.sprite.width);
       slot.sprite.setFlipX(false);
-      slot.sprite.setOrigin(0.5, 0.93);
+      slot.sprite.setOrigin(0.5, 0.95);
+    } else if (kind === 'sign_highway' || kind === 'sign_kfs') {
+      slot.offsetFromCurb = 46;
+      const desiredSignW = kind === 'sign_highway' ? 112 : 98;
+      slot.baseScale = desiredSignW / Math.max(1, slot.sprite.width);
+      slot.sprite.setFlipX(false);
+      slot.sprite.setOrigin(0.5, 0.95);
     } else if (kind === 'bus_stop_people') {
       slot.offsetFromCurb = 44;
       slot.baseScale = 0.36;
@@ -793,17 +806,31 @@ class GameScene extends Phaser.Scene {
 
   _spawnTrafficVehicle() {
     const vehicles = [
-      { type: 'taxi_egypt', driveFactor: 0.45, baseScale: 0.46 },
-      { type: 'taxi_yellow', driveFactor: 0.44, baseScale: 0.46 },
-      { type: 'car_egypt', driveFactor: 0.48, baseScale: 0.46 },
-      { type: 'car_red', driveFactor: 0.50, baseScale: 0.46 },
-      { type: 'car_gold', driveFactor: 0.47, baseScale: 0.46 },
-      { type: 'car_green', driveFactor: 0.46, baseScale: 0.46 },
-      { type: 'car_silver', driveFactor: 0.48, baseScale: 0.47 },
-      { type: 'microbus_egypt', driveFactor: 0.42, baseScale: 0.47 },
-      { type: 'pickup_egypt', driveFactor: 0.40, baseScale: 0.47 },
-      { type: 'bus_egypt', driveFactor: 0.36, baseScale: 0.50 },
-      { type: 'bus_blue', driveFactor: 0.35, baseScale: 0.50 }
+      // Taxis (تاكسيات)
+      { type: 'taxi_egypt', driveFactor: 0.46, desiredW: 126 },
+      { type: 'taxi_yellow', driveFactor: 0.45, desiredW: 126 },
+      { type: 'taxi_black', driveFactor: 0.44, desiredW: 124 },
+      // Private cars & SUVs (ملاكي بأنواعها)
+      { type: 'car_egypt', driveFactor: 0.48, desiredW: 126 },
+      { type: 'car_gold', driveFactor: 0.46, desiredW: 126 },
+      { type: 'car_silver', driveFactor: 0.49, desiredW: 128 },
+      { type: 'car_black', driveFactor: 0.48, desiredW: 122 },
+      { type: 'car_green', driveFactor: 0.50, desiredW: 128 },
+      { type: 'car_hatch_silver', driveFactor: 0.47, desiredW: 124 },
+      // Microbuses & pickup (ميكروباص وربع نقل)
+      { type: 'microbus_egypt', driveFactor: 0.42, desiredW: 88 },
+      { type: 'microbus_coaster', driveFactor: 0.40, desiredW: 132 },
+      { type: 'pickup_egypt', driveFactor: 0.41, desiredW: 126 },
+      // Buses (أتوبيسات)
+      { type: 'bus_egypt', driveFactor: 0.36, desiredW: 102 },
+      { type: 'bus_blue', driveFactor: 0.35, desiredW: 108 },
+      { type: 'bus_silver', driveFactor: 0.37, desiredW: 106 },
+      { type: 'bus_solaris', driveFactor: 0.35, desiredW: 106 },
+      // Motorcycles (موتوسيكلات)
+      { type: 'moto_sport', driveFactor: 0.54, desiredW: 42 },
+      { type: 'moto_classic', driveFactor: 0.52, desiredW: 42 },
+      { type: 'moto_scooter', driveFactor: 0.50, desiredW: 52 },
+      { type: 'moto_silver', driveFactor: 0.49, desiredW: 66 }
     ];
     const spec = vehicles[Math.floor(Math.random() * vehicles.length)];
     const relFactor = 1.0 - spec.driveFactor;
@@ -821,8 +848,9 @@ class GameScene extends Phaser.Scene {
     slot.lane = chosenLane;
     slot.z = -0.09;
     slot.driveFactor = spec.driveFactor;
-    slot.baseScale = spec.baseScale;
     slot.sprite.setTexture(spec.type);
+    slot.sprite.setOrigin(0.5, spec.type.startsWith('moto_') ? 0.93 : 0.88);
+    slot.baseScale = spec.desiredW / Math.max(1, slot.sprite.width);
     slot.sprite.setVisible(true);
     slot.shadow.setVisible(true);
   }
@@ -1016,8 +1044,9 @@ class GameScene extends Phaser.Scene {
       s.sprite.setScale(s.baseScale * perspScale);
       s.sprite.setDepth(20 + s.z * 45);
 
-      s.shadow.setPosition(x, y - 4 * perspScale);
-      s.shadow.setSize(s.sprite.displayWidth * 0.75, 18 * perspScale);
+      const isSign = s.kind.startsWith('sign');
+      s.shadow.setPosition(x, y - (isSign ? 2 : 4) * perspScale);
+      s.shadow.setSize(isSign ? 36 * perspScale : s.sprite.displayWidth * 0.75, (isSign ? 12 : 18) * perspScale);
       s.shadow.setDepth(19 + s.z * 45);
     }
   }
