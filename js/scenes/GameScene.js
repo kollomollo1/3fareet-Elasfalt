@@ -25,7 +25,6 @@ class GameScene extends Phaser.Scene {
     this._initSceneryPool();
     this._initPebblePool();
     this._initCoinPool();
-    this._initObstaclePool();
     this._initTrafficPool();
     this._initFxPool();
 
@@ -173,7 +172,7 @@ class GameScene extends Phaser.Scene {
     const g = this.roadOverlayGfx;
     g.clear();
 
-    const numBlocks = 9;
+    const numBlocks = 12;
     const blockSpan = 1 / numBlocks;
     const phaseFrac = (scrollPhase * numBlocks) % 1;
 
@@ -192,9 +191,9 @@ class GameScene extends Phaser.Scene {
       const cw1 = this.curbWidthAtY(y1);
 
       const worldIdx = Math.floor(scrollPhase * numBlocks) - i;
-      const isDark = (Math.abs(worldIdx) % 2) === 0;
-      if (isDark) {
-        g.fillStyle(0x2c251d, 0.045);
+      const isBlack = (((worldIdx % 2) + 2) % 2) === 0;
+      if (isBlack) {
+        g.fillStyle(0x2c251d, 0.04);
         g.beginPath();
         g.moveTo(this.centerX - hw0, y0);
         g.lineTo(this.centerX + hw0, y0);
@@ -203,38 +202,79 @@ class GameScene extends Phaser.Scene {
         g.closePath();
         g.fillPath();
 
-        g.fillStyle(0x7c5e3c, 0.06);
+        g.fillStyle(0x7c5e3c, 0.055);
         g.beginPath();
         g.moveTo(0, y0);
-        g.lineTo(this.centerX - hw0 - cw0 * 0.4, y0);
-        g.lineTo(this.centerX - hw1 - cw1 * 0.4, y1);
+        g.lineTo(this.centerX - hw0 - cw0 * 0.8, y0);
+        g.lineTo(this.centerX - hw1 - cw1 * 0.8, y1);
         g.lineTo(0, y1);
         g.closePath();
         g.fillPath();
 
         g.beginPath();
-        g.moveTo(this.centerX + hw0 + cw0 * 0.4, y0);
+        g.moveTo(this.centerX + hw0 + cw0 * 0.8, y0);
         g.lineTo(this.W, y0);
         g.lineTo(this.W, y1);
-        g.lineTo(this.centerX + hw1 + cw1 * 0.4, y1);
+        g.lineTo(this.centerX + hw1 + cw1 * 0.8, y1);
         g.closePath();
         g.fillPath();
       }
 
-      g.fillStyle(isDark ? 0xa9855a : 0xbd996d, 0.34);
+      // Subtle curb ground shadow outside the painted blocks
+      g.fillStyle(0x24180c, 0.28);
       g.beginPath();
-      g.moveTo(this.centerX - hw0 - cw0 * 0.7, y0);
-      g.lineTo(this.centerX - hw0 + 3, y0);
-      g.lineTo(this.centerX - hw1 + 5, y1);
-      g.lineTo(this.centerX - hw1 - cw1 * 0.7, y1);
+      g.moveTo(this.centerX - hw0 - cw0 * 1.05, y0);
+      g.lineTo(this.centerX - hw0 - cw0 * 0.8, y0);
+      g.lineTo(this.centerX - hw1 - cw1 * 0.8, y1);
+      g.lineTo(this.centerX - hw1 - cw1 * 1.05, y1);
       g.closePath();
       g.fillPath();
 
       g.beginPath();
-      g.moveTo(this.centerX + hw0 - 3, y0);
-      g.lineTo(this.centerX + hw0 + cw0 * 0.7, y0);
-      g.lineTo(this.centerX + hw1 + cw1 * 0.7, y1);
-      g.lineTo(this.centerX + hw1 - 5, y1);
+      g.moveTo(this.centerX + hw0 + cw0 * 0.8, y0);
+      g.lineTo(this.centerX + hw0 + cw0 * 1.05, y0);
+      g.lineTo(this.centerX + hw1 + cw1 * 1.05, y1);
+      g.lineTo(this.centerX + hw1 + cw1 * 0.8, y1);
+      g.closePath();
+      g.fillPath();
+
+      // Alternating black and white painted roadside curbs
+      const curbColor = isBlack ? 0x1b1b1d : 0xf3f1eb;
+      g.fillStyle(curbColor, 0.96);
+
+      // Left curb
+      g.beginPath();
+      g.moveTo(this.centerX - hw0 - cw0 * 0.85, y0);
+      g.lineTo(this.centerX - hw0 + 2, y0);
+      g.lineTo(this.centerX - hw1 + 3, y1);
+      g.lineTo(this.centerX - hw1 - cw1 * 0.85, y1);
+      g.closePath();
+      g.fillPath();
+
+      // Right curb
+      g.beginPath();
+      g.moveTo(this.centerX + hw0 - 2, y0);
+      g.lineTo(this.centerX + hw0 + cw0 * 0.85, y0);
+      g.lineTo(this.centerX + hw1 + cw1 * 0.85, y1);
+      g.lineTo(this.centerX + hw1 - 3, y1);
+      g.closePath();
+      g.fillPath();
+
+      // Inner curb face bevel for 3D depth along the asphalt edge
+      g.fillStyle(isBlack ? 0x0d0d0f : 0xc9c4ba, 0.85);
+      g.beginPath();
+      g.moveTo(this.centerX - hw0 - 1, y0);
+      g.lineTo(this.centerX - hw0 + 2, y0);
+      g.lineTo(this.centerX - hw1 + 3, y1);
+      g.lineTo(this.centerX - hw1 - 2, y1);
+      g.closePath();
+      g.fillPath();
+
+      g.beginPath();
+      g.moveTo(this.centerX + hw0 - 2, y0);
+      g.lineTo(this.centerX + hw0 + 1, y0);
+      g.lineTo(this.centerX + hw1 + 2, y1);
+      g.lineTo(this.centerX + hw1 - 3, y1);
       g.closePath();
       g.fillPath();
     }
@@ -280,29 +320,12 @@ class GameScene extends Phaser.Scene {
     this.coinPool = [];
     for (let i = 0; i < 48; i++) {
       const shadow = this.add.ellipse(0, 0, 30, 12, 0x120c06, 0.32).setVisible(false).setDepth(14);
-      const sprite = this.add.image(0, 0, 'coin_5g').setOrigin(0.5, 0.5).setVisible(false).setDepth(15);
+      const sprite = this.add.image(0, 0, 'coin_egp').setOrigin(0.5, 0.5).setVisible(false).setDepth(15);
       this.coinPool.push({
         active: false,
         z: 0,
         lane: 1,
         phase: i * 0.45,
-        sprite,
-        shadow
-      });
-    }
-  }
-
-  _initObstaclePool() {
-    this.obstaclePool = [];
-    for (let i = 0; i < 16; i++) {
-      const shadow = this.add.ellipse(0, 0, 78, 26, 0x120c06, 0.34).setVisible(false).setDepth(11);
-      const sprite = this.add.image(0, 0, 'rubble').setOrigin(0.5, 0.72).setVisible(false).setDepth(12);
-      this.obstaclePool.push({
-        active: false,
-        type: 'rubble',
-        z: 0,
-        lane: 1,
-        baseScale: 0.42,
         sprite,
         shadow
       });
@@ -407,8 +430,7 @@ class GameScene extends Phaser.Scene {
     this.distanceMeters = 0;
     this.coinsCollected = 0;
     this.score = 0;
-    this.obstacleTimer = 1.25;
-    this.trafficTimer = 1.55;
+    this.trafficTimer = 1.15;
     this.coinTimer = 0.35;
     this.sceneryTimer = 0.05;
     this.scenerySideToggle = -1;
@@ -429,11 +451,6 @@ class GameScene extends Phaser.Scene {
       c.active = false;
       c.sprite.setVisible(false);
       c.shadow.setVisible(false);
-    }
-    for (const o of this.obstaclePool) {
-      o.active = false;
-      o.sprite.setVisible(false);
-      o.shadow.setVisible(false);
     }
     for (const v of this.trafficPool) {
       v.active = false;
@@ -476,7 +493,7 @@ class GameScene extends Phaser.Scene {
     slot.active = true;
     slot.z = startZ;
     slot.side = side;
-    slot.offset = 10 + Math.random() * 68;
+    slot.offset = 28 + Math.random() * 64;
     slot.baseScale = 0.32 + Math.random() * 0.24;
     slot.sprite.setFlipX(Math.random() < 0.5);
     slot.sprite.setVisible(true);
@@ -532,9 +549,7 @@ class GameScene extends Phaser.Scene {
     const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
 
     let reason = 'اصطدمت بعائق في الطريق';
-    if (hitType === 'rubble') reason = 'اصطدمت بكومة ردم وحجارة!';
-    else if (hitType === 'barrier') reason = 'اصطدمت بحاجز أعمال الطريق!';
-    else if (hitType === 'taxi_egypt' || hitType === 'taxi_yellow') reason = 'اصطدمت بسيارة تاكسي!';
+    if (hitType === 'taxi_egypt' || hitType === 'taxi_yellow') reason = 'اصطدمت بسيارة تاكسي!';
     else if (hitType === 'microbus_egypt') reason = 'اصطدمت بميكروباص في الطريق!';
     else if (hitType === 'pickup_egypt') reason = 'اصطدمت بسيارة ربع نقل!';
     else if (hitType === 'bus_egypt' || hitType === 'bus_blue') reason = 'اصطدمت بأتوبيس في الطريق!';
@@ -646,9 +661,6 @@ class GameScene extends Phaser.Scene {
    */
   _canSafelySpawn(candidateLane, spawnZ, relFactor) {
     const hazards = [];
-    for (const o of this.obstaclePool) {
-      if (o.active) hazards.push({ lane: o.lane, z: o.z, factor: 1.0 });
-    }
     for (const v of this.trafficPool) {
       if (v.active) hazards.push({ lane: v.lane, z: v.z, factor: 1.0 - v.driveFactor });
     }
@@ -685,43 +697,6 @@ class GameScene extends Phaser.Scene {
       }
     }
     return true;
-  }
-
-  _spawnObstacleWave() {
-    const lanes = [0, 1, 2];
-    Phaser.Utils.Array.Shuffle(lanes);
-    const types = ['rubble', 'barrier'];
-
-    // Pick at most 1 obstacle (or occasionally 2 if third lane is verified safe for the whole run)
-    const allowDouble = this.elapsedSec > 18 && Math.random() < Math.min(0.32, 0.12 + this.elapsedSec * 0.003);
-    const maxCount = allowDouble ? 2 : 1;
-    let spawned = 0;
-
-    for (const lane of lanes) {
-      if (spawned >= maxCount) break;
-      if (!this._canSafelySpawn(lane, -0.06, 1.0)) continue;
-
-      const slot = this.obstaclePool.find((o) => !o.active);
-      if (!slot) break;
-      const type = types[Math.floor(Math.random() * types.length)];
-      slot.active = true;
-      slot.type = type;
-      slot.lane = lane;
-      slot.z = -0.06;
-      slot.sprite.setTexture(type);
-      slot.sprite.setVisible(true);
-
-      if (type === 'rubble') {
-        slot.baseScale = 0.43;
-        slot.sprite.setOrigin(0.5, 0.72);
-        slot.shadow.setVisible(true);
-      } else {
-        slot.baseScale = 0.40;
-        slot.sprite.setOrigin(0.5, 0.78);
-        slot.shadow.setVisible(true);
-      }
-      spawned++;
-    }
   }
 
   _spawnTrafficVehicle() {
@@ -775,7 +750,6 @@ class GameScene extends Phaser.Scene {
   _spawnCoinPattern() {
     // Prefer placing coins in a lane that is clear near the top
     const freeLanes = [0, 1, 2].filter((ln) => {
-      for (const o of this.obstaclePool) if (o.active && o.lane === ln && o.z < 0.25) return false;
       for (const v of this.trafficPool) if (v.active && v.lane === ln && v.z < 0.30) return false;
       return true;
     });
@@ -863,18 +837,11 @@ class GameScene extends Phaser.Scene {
       this._spawnBurst(this.playerX - 20, py + 12, 1, 0x9b8c7a, 18);
     }
 
-    this.obstacleTimer -= dt;
-    if (this.obstacleTimer <= 0) {
-      this._spawnObstacleWave();
-      const minGap = Math.max(1.05, 1.9 - speedRatio * 0.6);
-      this.obstacleTimer = minGap + Math.random() * 0.55;
-    }
-
     this.trafficTimer -= dt;
     if (this.trafficTimer <= 0) {
       this._spawnTrafficVehicle();
-      const minTrafficGap = Math.max(1.1, 2.0 - speedRatio * 0.65);
-      this.trafficTimer = minTrafficGap + Math.random() * 0.7;
+      const minTrafficGap = Math.max(0.85, 1.65 - speedRatio * 0.55);
+      this.trafficTimer = minTrafficGap + Math.random() * 0.55;
     }
 
     this.coinTimer -= dt;
@@ -883,7 +850,6 @@ class GameScene extends Phaser.Scene {
       this.coinTimer = 1.2 + Math.random() * 0.7;
     }
 
-    this._updateObstacles(dt);
     this._updateTraffic(dt);
     this._updateCoins(dt, tSec);
     this._updateFx(dt);
@@ -951,42 +917,6 @@ class GameScene extends Phaser.Scene {
     }
   }
 
-  _updateObstacles(dt) {
-    const pz = this.cfg.PLAYER_Z;
-    const zWin = this.cfg.COLLISION_Z_WINDOW;
-
-    for (const o of this.obstaclePool) {
-      if (!o.active) continue;
-      o.z += this.speed * dt;
-      if (o.z > 1.16) {
-        o.active = false;
-        o.sprite.setVisible(false);
-        o.shadow.setVisible(false);
-        continue;
-      }
-
-      const y = this.zToY(o.z);
-      const x = this.laneXAtY(o.lane, y);
-      const sc = this.scaleAtY(y) * o.baseScale;
-
-      o.sprite.setPosition(x, y);
-      o.sprite.setScale(sc);
-      o.sprite.setDepth(25 + o.z * 50);
-      o.shadow.setPosition(x, y + 6 * this.scaleAtY(y));
-      o.shadow.setSize(o.sprite.displayWidth * 0.85, 20 * this.scaleAtY(y));
-      o.shadow.setDepth(24 + o.z * 50);
-
-      if (Math.abs(o.z - pz) < zWin) {
-        const laneDist = Math.abs(this.playerX - x);
-        const hitHalfW = this.roadHalfWidthAtY(y) * 0.25;
-        if (laneDist < hitHalfW) {
-          this._triggerGameOver(o.type);
-          return;
-        }
-      }
-    }
-  }
-
   _updateTraffic(dt) {
     const pz = this.cfg.PLAYER_Z;
     const zWin = 0.056;
@@ -1046,7 +976,7 @@ class GameScene extends Phaser.Scene {
       const x = this.laneXAtY(c.lane, y);
       const persp = this.scaleAtY(y);
       const hover = (12 + Math.sin(tSec * 3.0 + c.phase) * 3.5) * persp;
-      const baseCoinScale = persp * 0.34;
+      const baseCoinScale = persp * 0.23;
       const spinX = baseCoinScale * (0.68 + 0.32 * Math.abs(Math.cos(tSec * 2.4 + c.phase)));
 
       c.sprite.setPosition(x, y - hover);
@@ -1068,7 +998,7 @@ class GameScene extends Phaser.Scene {
           this.coinsCollected += 1;
           this.score += 15;
           window.EgyptAudio.playCoin();
-          this._spawnBurst(x, y - hover, 7, 0xffe066, 95);
+          this._spawnBurst(x, y - hover, 7, 0xeaf2fb, 95);
         }
       }
     }

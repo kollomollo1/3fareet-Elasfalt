@@ -23,9 +23,7 @@ class BootScene extends Phaser.Scene {
     this.load.image('village_dirt', 'assets/images/village_dirt.jpg');
     this.load.image('pebbles', 'assets/images/pebbles.png');
     this.load.image('tuktuk', 'assets/images/tuktuk.png');
-    this.load.image('coin_5g', 'assets/images/coin_5g.png');
-    this.load.image('rubble', 'assets/images/rubble.png');
-    this.load.image('barrier', 'assets/images/barrier.png');
+    this.load.image('coin_egp', 'assets/images/coin_egp.png');
     this.load.image('lamp', 'assets/images/lamp.png');
     this.load.image('vendor_cart', 'assets/images/vendor_cart.png');
     this.load.image('market_stall', 'assets/images/market_stall.png');
