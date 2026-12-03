@@ -1204,7 +1204,12 @@ class GameScene extends Phaser.Scene {
       const persp = this.scaleAtY(y);
       const hover = (12 + Math.sin(tSec * 3.0 + c.phase) * 3.5) * persp;
       const baseCoinScale = persp * 0.23;
-      const spinX = baseCoinScale * (0.68 + 0.32 * Math.abs(Math.cos(tSec * 2.4 + c.phase)));
+      const cosSpin = Math.cos(tSec * 2.6 + c.phase);
+      const spinX = baseCoinScale * Math.max(0.14, Math.abs(cosSpin));
+      const coinFace = cosSpin >= 0 ? 'coin_egp' : 'coin_egp_back';
+      if (c.sprite.texture.key !== coinFace) {
+        c.sprite.setTexture(coinFace);
+      }
 
       c.sprite.setPosition(x, y - hover);
       c.sprite.setScale(spinX, baseCoinScale);
