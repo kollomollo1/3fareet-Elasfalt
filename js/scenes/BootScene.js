@@ -41,7 +41,7 @@ class BootScene extends Phaser.Scene {
     this.load.image('sign_kfs', 'assets/images/sign_kfs.png');
     this.load.image('sign_seatbelt', 'assets/images/sign_seatbelt.png');
 
-    // Diverse Egyptian road vehicles (33 vehicles across taxis, buses, trucks, pickups, vans, cars, SUVs, motos, tuktuks, tricycles)
+    // Diverse Egyptian road vehicles (23 vehicles from uploaded sheets: taxi, cars, SUVs, van, pickups, motos, tuktuks, tricycles)
     this.load.image('taxi_white', 'assets/images/taxi_white.png');
     this.load.image('car_chevy_grey', 'assets/images/car_chevy_grey.png');
     this.load.image('car_elantra_red', 'assets/images/car_elantra_red.png');
@@ -55,17 +55,6 @@ class BootScene extends Phaser.Scene {
     this.load.image('car_byd_blue', 'assets/images/car_byd_blue.png');
     this.load.image('van_suzuki_white', 'assets/images/van_suzuki_white.png');
 
-    this.load.image('bus_ramses_1', 'assets/images/bus_ramses_1.png');
-    this.load.image('bus_ramses_2', 'assets/images/bus_ramses_2.png');
-    this.load.image('bus_mcv_white', 'assets/images/bus_mcv_white.png');
-    this.load.image('bus_school_yellow', 'assets/images/bus_school_yellow.png');
-    this.load.image('bus_scania_white', 'assets/images/bus_scania_white.png');
-    this.load.image('bus_naql_aam_red', 'assets/images/bus_naql_aam_red.png');
-
-    this.load.image('truck_box_white', 'assets/images/truck_box_white.png');
-    this.load.image('truck_sacks_folk', 'assets/images/truck_sacks_folk.png');
-    this.load.image('truck_dump_sand', 'assets/images/truck_dump_sand.png');
-    this.load.image('truck_gas_blue', 'assets/images/truck_gas_blue.png');
     this.load.image('pickup_toyota_white', 'assets/images/pickup_toyota_white.png');
     this.load.image('pickup_chevy_white', 'assets/images/pickup_chevy_white.png');
 

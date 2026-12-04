@@ -604,9 +604,6 @@ class GameScene extends Phaser.Scene {
     if (hitType && hitType.startsWith('taxi_')) reason = 'اصطدمت بسيارة تاكسي!';
     else if (hitType === 'van_suzuki_white') reason = 'اصطدمت بسوزوكي فان في الطريق!';
     else if (hitType && hitType.startsWith('pickup_')) reason = 'اصطدمت بسيارة ربع نقل!';
-    else if (hitType && hitType.startsWith('truck_')) reason = 'اصطدمت بعربية نقل في الطريق!';
-    else if (hitType === 'bus_school_yellow') reason = 'اصطدمت بأتوبيس مدرسي!';
-    else if (hitType && hitType.startsWith('bus_')) reason = 'اصطدمت بأتوبيس في الطريق!';
     else if (hitType && hitType.startsWith('moto_')) reason = 'اصطدمت بموتوسيكل في الطريق!';
     else if (hitType && hitType.startsWith('tuktuk_')) reason = 'اصطدمت بتوك توك في الطريق!';
     else if (hitType && hitType.startsWith('tricycle_')) reason = 'اصطدمت بتروسيكل في الطريق!';
@@ -839,21 +836,9 @@ class GameScene extends Phaser.Scene {
         { type: 'car_mercedes_black', driveFactor: 0.50, desiredW: 122, originY: 0.89 },
         { type: 'car_byd_blue', driveFactor: 0.49, desiredW: 120, originY: 0.89 },
 
-        // Buses (أتوبيسات)
-        { type: 'bus_ramses_1', driveFactor: 0.35, desiredW: 124, originY: 0.90 },
-        { type: 'bus_ramses_2', driveFactor: 0.36, desiredW: 132, originY: 0.89 },
-        { type: 'bus_mcv_white', driveFactor: 0.37, desiredW: 130, originY: 0.89 },
-        { type: 'bus_school_yellow', driveFactor: 0.35, desiredW: 132, originY: 0.89 },
-        { type: 'bus_scania_white', driveFactor: 0.37, desiredW: 130, originY: 0.89 },
-        { type: 'bus_naql_aam_red', driveFactor: 0.34, desiredW: 132, originY: 0.89 },
-
-        // Trucks & Pickups (نقل وربع نقل)
-        { type: 'truck_box_white', driveFactor: 0.39, desiredW: 128, originY: 0.89 },
-        { type: 'truck_sacks_folk', driveFactor: 0.38, desiredW: 132, originY: 0.89 },
-        { type: 'truck_dump_sand', driveFactor: 0.37, desiredW: 132, originY: 0.89 },
-        { type: 'pickup_toyota_white', driveFactor: 0.43, desiredW: 124, originY: 0.88 },
-        { type: 'pickup_chevy_white', driveFactor: 0.43, desiredW: 124, originY: 0.88 },
-        { type: 'truck_gas_blue', driveFactor: 0.40, desiredW: 124, originY: 0.89 },
+        // Pickups (ربع نقل)
+        { type: 'pickup_toyota_white', driveFactor: 0.42, desiredW: 124, originY: 0.88 },
+        { type: 'pickup_chevy_white', driveFactor: 0.42, desiredW: 124, originY: 0.88 },
 
         // Motorcycles (موتوسيكلات)
         { type: 'moto_red_hoodie', driveFactor: 0.53, desiredW: 60, originY: 0.93 },
