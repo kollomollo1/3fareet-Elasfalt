@@ -372,16 +372,20 @@ class GameScene extends Phaser.Scene {
   /* =========================================================
    * PLAYER TUK-TUK
    * ========================================================= */
+  _applyPlayerScale() {
+    const desiredW = 104;
+    this.playerBaseScale = desiredW / Math.max(1, this.player.width);
+    this.player.setScale(this.playerBaseScale);
+  }
+
   _createPlayer() {
     const startY = this.zToY(this.cfg.PLAYER_Z);
     const startX = this.laneXAtY(1, startY);
     const initialSkin = (window.EgyptUI && window.EgyptUI.getSelectedSkin()) || 'player_tuktuk_1';
 
-    this.playerShadow = this.add.ellipse(startX, startY + 14, 112, 40, 0x110b06, 0.46).setDepth(78);
+    this.playerShadow = this.add.ellipse(startX, startY + 14, 96, 34, 0x110b06, 0.46).setDepth(78);
     this.player = this.add.image(startX, startY, initialSkin).setOrigin(0.5, 0.78).setDepth(80);
-    const desiredW = 122;
-    this.playerBaseScale = desiredW / Math.max(1, this.player.width);
-    this.player.setScale(this.playerBaseScale);
+    this._applyPlayerScale();
 
     this.currentLane = 1;
     this.playerX = startX;
@@ -392,9 +396,7 @@ class GameScene extends Phaser.Scene {
   setPlayerSkin(skinKey) {
     if (!this.player || !this.textures.exists(skinKey)) return;
     this.player.setTexture(skinKey);
-    const desiredW = 122;
-    this.playerBaseScale = desiredW / Math.max(1, this.player.width);
-    this.player.setScale(this.playerBaseScale);
+    this._applyPlayerScale();
   }
 
   /* =========================================================
