@@ -373,8 +373,8 @@ class GameScene extends Phaser.Scene {
    * PLAYER TUK-TUK
    * ========================================================= */
   _applyPlayerScale() {
-    // Match visual size of road tuk-tuks (tuktuk_yellow/tuktuk_black at PLAYER_Z)
-    const desiredH = 141;
+    // Scaled +10% above road tuk-tuk baseline (141 -> 155)
+    const desiredH = 155;
     this.playerBaseScale = desiredH / Math.max(1, this.player.height);
     this.player.setScale(this.playerBaseScale);
   }
@@ -384,7 +384,7 @@ class GameScene extends Phaser.Scene {
     const startX = this.laneXAtY(1, startY);
     const initialSkin = (window.EgyptUI && window.EgyptUI.getSelectedSkin()) || 'player_tuktuk_1';
 
-    this.playerShadow = this.add.ellipse(startX, startY + 14, 88, 30, 0x110b06, 0.46).setDepth(78);
+    this.playerShadow = this.add.ellipse(startX, startY + 14, 97, 33, 0x110b06, 0.46).setDepth(78);
     this.player = this.add.image(startX, startY, initialSkin).setOrigin(0.5, 0.78).setDepth(80);
     this._applyPlayerScale();
 
