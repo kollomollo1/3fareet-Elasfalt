@@ -11,11 +11,8 @@
         loading: document.getElementById('loading-screen'),
         loadingBar: document.getElementById('loading-bar-fill'),
         hud: document.getElementById('hud'),
-        hudScoreBadge: document.getElementById('hud-score-badge'),
         hudCoins: document.getElementById('hud-coins'),
         hudTimer: document.getElementById('hud-timer'),
-        hudDistance: document.getElementById('hud-distance'),
-        hudScore: document.getElementById('hud-score'),
         btnHudMusic: document.getElementById('btn-hud-music'),
         btnHudPause: document.getElementById('btn-hud-pause'),
 
@@ -163,7 +160,7 @@
 
     showScreen(name) {
       const {
-        hud, hudScoreBadge,
+        hud,
         screenMenu, screenSettings, screenPause, screenGameOver
       } = this.els;
 
@@ -174,11 +171,9 @@
 
       if (name === 'gameplay') {
         hud.classList.remove('hidden');
-        hudScoreBadge.classList.remove('hidden');
       } else {
         if (name === 'menu') {
           hud.classList.add('hidden');
-          hudScoreBadge.classList.add('hidden');
           this.syncHighScoreUI();
           screenMenu.classList.remove('hidden');
         } else if (name === 'settings') {
@@ -187,17 +182,14 @@
           screenPause.classList.remove('hidden');
         } else if (name === 'gameover') {
           hud.classList.add('hidden');
-          hudScoreBadge.classList.add('hidden');
           screenGameOver.classList.remove('hidden');
         }
       }
     }
 
-    updateHUD({ coins, elapsedSec, distance, score }) {
+    updateHUD({ coins, elapsedSec }) {
       this.els.hudCoins.textContent = toArabicNumerals(coins);
       this.els.hudTimer.textContent = formatArabicTime(elapsedSec);
-      this.els.hudDistance.textContent = toArabicNumerals(distance);
-      this.els.hudScore.textContent = toArabicNumerals(score);
     }
 
     showGameOver({ score, coins, isNewRecord, reason }) {
