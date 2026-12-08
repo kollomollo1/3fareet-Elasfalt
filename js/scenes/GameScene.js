@@ -349,7 +349,9 @@ class GameScene extends Phaser.Scene {
       });
     }
     this.vehicleBag = [];
+    this.oncomingBag = [];
     this.lastVehicleType = null;
+    this.lastOncomingType = null;
   }
 
   _initFxPool() {
@@ -475,7 +477,9 @@ class GameScene extends Phaser.Scene {
     this.score = 0;
     this.trafficTimer = 1.15;
     this.vehicleBag = [];
+    this.oncomingBag = [];
     this.lastVehicleType = null;
+    this.lastOncomingType = null;
     this.hornTimer = 2.6 + Math.random() * 2.2;
     this.coinTimer = 0.35;
     this.sceneryTimer = 0.05;
@@ -659,14 +663,15 @@ class GameScene extends Phaser.Scene {
     const finalScore = Math.floor(this.score);
     const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
 
+    const cleanType = hitType ? hitType.replace(/^front_/, '') : '';
     let reason = 'اصطدمت بعائق في الطريق';
-    if (hitType && hitType.startsWith('taxi_')) reason = 'اصطدمت بسيارة تاكسي!';
-    else if (hitType === 'van_suzuki_white') reason = 'اصطدمت بسوزوكي فان في الطريق!';
-    else if (hitType && hitType.startsWith('pickup_')) reason = 'اصطدمت بسيارة ربع نقل!';
-    else if (hitType && hitType.startsWith('moto_')) reason = 'اصطدمت بموتوسيكل في الطريق!';
-    else if (hitType && hitType.startsWith('tuktuk_')) reason = 'اصطدمت بتوك توك في الطريق!';
-    else if (hitType && hitType.startsWith('tricycle_')) reason = 'اصطدمت بتروسيكل في الطريق!';
-    else if (hitType && hitType.startsWith('car_')) reason = 'اصطدمت بسيارة ملاكي في الطريق!';
+    if (cleanType.startsWith('taxi_')) reason = 'اصطدمت بسيارة تاكسي!';
+    else if (cleanType.startsWith('van_')) reason = 'اصطدمت بسوزوكي فان في الطريق!';
+    else if (cleanType.startsWith('pickup_')) reason = 'اصطدمت بسيارة ربع نقل!';
+    else if (cleanType.startsWith('moto_')) reason = 'اصطدمت بموتوسيكل في الطريق!';
+    else if (cleanType.startsWith('tuktuk_')) reason = 'اصطدمت بتوك توك في الطريق!';
+    else if (cleanType.startsWith('tricycle_')) reason = 'اصطدمت بتروسيكل في الطريق!';
+    else if (cleanType.startsWith('car_')) reason = 'اصطدمت بسيارة ملاكي في الطريق!';
 
     this.crashMenuTimer = this.time.delayedCall(isHighSpeedCrash ? 1420 : 950, () => {
       if (this.state === 'crashing' || this.state === 'gameover') {
@@ -940,13 +945,42 @@ class GameScene extends Phaser.Scene {
     return this.vehicleBag.pop();
   }
 
+  _getOncomingSpecs() {
+    if (!this._oncomingSpecs) {
+      const candidates = [
+        { type: 'front_van_suzuki', desiredW: 112, originY: 0.90 },
+        { type: 'front_tuktuk_yellow', desiredW: 102, originY: 0.91 },
+        { type: 'front_car_black', desiredW: 120, originY: 0.90 },
+        { type: 'front_car_red', desiredW: 120, originY: 0.90 },
+        { type: 'front_pickup_white', desiredW: 122, originY: 0.89 }
+      ];
+      this._oncomingSpecs = candidates.filter((c) => this.textures.exists(c.type));
+    }
+    return this._oncomingSpecs;
+  }
+
+  _drawNextOncomingSpec() {
+    if (!this.oncomingBag || this.oncomingBag.length === 0) {
+      this.oncomingBag = this._getOncomingSpecs().slice();
+      Phaser.Utils.Array.Shuffle(this.oncomingBag);
+      if (this.lastOncomingType && this.oncomingBag.length > 1 && this.oncomingBag[this.oncomingBag.length - 1].type === this.lastOncomingType) {
+        const swapIdx = Math.floor(Math.random() * (this.oncomingBag.length - 1));
+        const lastIdx = this.oncomingBag.length - 1;
+        [this.oncomingBag[swapIdx], this.oncomingBag[lastIdx]] = [this.oncomingBag[lastIdx], this.oncomingBag[swapIdx]];
+      }
+    }
+    return this.oncomingBag.pop();
+  }
+
   _trySpawnSingleVehicle(forcedSide = null) {
     const slot = this.trafficPool.find((v) => !v.active);
     if (!slot) return false;
 
-    const spec = this._drawNextVehicleSpec();
-    // Left half (lanes 0, 1) goes DOWN (opposite direction); Right half (lanes 2, 3) goes UP
+    // Left half (lanes 0, 1) goes DOWN (front-facing oncoming); Right half (lanes 2, 3) goes UP (rear-view)
     const goUp = forcedSide !== null ? forcedSide === 'right' : Math.random() < 0.46;
+    const spec = goUp ? this._drawNextVehicleSpec() : this._drawNextOncomingSpec();
+    if (!spec) return false;
+
     const actualSpawnZ = goUp ? 1.14 : -0.09 - Math.random() * 0.05;
     const actualDriveFactor = goUp
       ? 1.24 + Math.random() * 0.14
@@ -961,13 +995,14 @@ class GameScene extends Phaser.Scene {
       return this._canSafelySpawn(ln, actualSpawnZ, relFactor);
     });
     if (chosenLane === undefined) {
-      // Return unused spec to a random position in the bag so every vehicle still appears
-      const insertAt = Math.floor(Math.random() * (this.vehicleBag.length + 1));
-      this.vehicleBag.splice(insertAt, 0, spec);
+      const targetBag = goUp ? this.vehicleBag : this.oncomingBag;
+      const insertAt = Math.floor(Math.random() * (targetBag.length + 1));
+      targetBag.splice(insertAt, 0, spec);
       return false;
     }
 
-    this.lastVehicleType = spec.type;
+    if (goUp) this.lastVehicleType = spec.type;
+    else this.lastOncomingType = spec.type;
     slot.active = true;
     slot.bumped = false;
     slot.type = spec.type;
@@ -997,11 +1032,12 @@ class GameScene extends Phaser.Scene {
 
   _hornCategoryForType(type) {
     if (!type) return 'sedan';
-    if (type.startsWith('bus_')) return 'bus';
-    if (type.startsWith('truck_') || type.startsWith('pickup_')) return 'truck';
-    if (type.startsWith('moto_')) return 'moto';
-    if (type.startsWith('tuktuk_') || type.startsWith('tricycle_')) return 'tuktuk';
-    if (type.startsWith('taxi_') || type.startsWith('van_')) return 'taxi';
+    const clean = type.replace(/^front_/, '');
+    if (clean.startsWith('bus_')) return 'bus';
+    if (clean.startsWith('truck_') || clean.startsWith('pickup_')) return 'truck';
+    if (clean.startsWith('moto_')) return 'moto';
+    if (clean.startsWith('tuktuk_') || clean.startsWith('tricycle_')) return 'tuktuk';
+    if (clean.startsWith('taxi_') || clean.startsWith('van_')) return 'taxi';
     return 'sedan';
   }
 
