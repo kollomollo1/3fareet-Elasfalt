@@ -459,6 +459,7 @@ class GameScene extends Phaser.Scene {
     this.playerX = this.laneXAtY(1, py);
     this.playerTargetX = this.playerX;
     this.playerTilt = 0;
+    this.bumpCooldown = 0;
     this.crash = null;
     if (this.crashMenuTimer) {
       this.crashMenuTimer.remove(false);
@@ -468,6 +469,7 @@ class GameScene extends Phaser.Scene {
     this.player.setPosition(this.playerX, py);
     this.player.setRotation(0);
     this.player.setScale(this.playerBaseScale);
+    this.player.setAlpha(1);
     this.player.clearTint();
     this.playerShadow.setScale(1, 1).setAlpha(0.46);
 
@@ -921,6 +923,7 @@ class GameScene extends Phaser.Scene {
 
     this.lastVehicleType = spec.type;
     slot.active = true;
+    slot.bumped = false;
     slot.type = spec.type;
     slot.lane = chosenLane;
     slot.z = spawnZ;
@@ -1076,6 +1079,10 @@ class GameScene extends Phaser.Scene {
     const gentleSuspension = Math.sin(tSec * 7.5) * 1.1;
     this.player.setPosition(this.playerX, py + gentleSuspension);
     this.player.setRotation(this.playerTilt);
+    if (this.bumpCooldown > 0) {
+      this.bumpCooldown = Math.max(0, this.bumpCooldown - dt);
+      this.player.setAlpha(this.bumpCooldown > 0 && Math.sin(tSec * 28) > 0 ? 0.65 : 1);
+    }
     this.playerShadow.setPosition(this.playerX, py + 14);
 
     this.exhaustTimer -= dt;
@@ -1201,13 +1208,32 @@ class GameScene extends Phaser.Scene {
       v.shadow.setSize(v.sprite.displayWidth * 0.88, 26 * persp);
       v.shadow.setDepth(29 + v.z * 52);
 
-      if (Math.abs(v.z - pz) < zWin) {
+      if (!v.bumped && Math.abs(v.z - pz) < zWin) {
         const roadHW = this.roadHalfWidthAtY(y);
         const laneDist = Math.abs(this.playerX - x);
         const hitHalfW = roadHW * 0.26;
         if (laneDist < hitHalfW) {
-          this._triggerGameOver(v.type, x);
-          return;
+          const speedRatio = Phaser.Math.Clamp(
+            (this.speed - this.cfg.START_SPEED) / (this.cfg.MAX_SPEED - this.cfg.START_SPEED),
+            0,
+            1
+          );
+          if (speedRatio >= 0.65) {
+            this._triggerGameOver(v.type, x);
+            return;
+          }
+          // Low or medium speed: non-lethal bump, no flip, keep playing
+          v.bumped = true;
+          if (this.bumpCooldown <= 0) {
+            this.bumpCooldown = 0.75;
+            window.EgyptAudio.playCrash();
+            this.cameras.main.shake(140, 0.006);
+            const py = this.zToY(pz);
+            this._spawnBurst(this.playerX, py - 10, 8, 0xf2b738, 95);
+            this._spawnBurst(this.playerX, py - 10, 6, 0x8f7a62, 75);
+            const nudgeDir = this.playerX >= x ? 1 : -1;
+            this.playerTilt = nudgeDir * 0.22;
+          }
         }
       }
     }
