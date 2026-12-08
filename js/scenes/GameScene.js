@@ -1320,12 +1320,12 @@ class GameScene extends Phaser.Scene {
             0,
             1
           );
-          if (speedRatio >= 0.65) {
+          if (speedRatio >= 0.35) {
             this._triggerGameOver(v.type, x);
             return;
           }
 
-          // Low or medium speed: solid separation + recoil reaction, never clip through
+          // Low speed only: solid separation + recoil reaction, never clip through
           const py = this.zToY(pz);
           const minX = this.centerX - roadHW * 0.68;
           const maxX = this.centerX + roadHW * 0.68;
