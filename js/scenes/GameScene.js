@@ -858,8 +858,8 @@ class GameScene extends Phaser.Scene {
     }
 
     const vNew = Math.max(0.1, this.speed * relFactor);
-    const maxTime = (1.06 - spawnZ) / vNew;
-    const step = 0.14;
+    const maxTime = (1.15 - spawnZ) / vNew;
+    const step = 0.08;
 
     for (let t = 0; t <= maxTime; t += step) {
       const zNew = spawnZ + vNew * t;
@@ -869,15 +869,15 @@ class GameScene extends Phaser.Scene {
 
       for (const h of hazards) {
         const zh = h.z + this.speed * h.factor * t;
-        if (zh > 1.08) continue;
+        if (zh > 1.15) continue;
 
         const dz = Math.abs(zh - zNew);
         // Prevent same-lane overlap/overtaking collision
-        if (h.lane === candidateLane && dz < 0.28) {
+        if (h.lane === candidateLane && dz < 0.34) {
           return false;
         }
-        // Check if other lanes are blocked within guaranteed escape window
-        if (dz < 0.24) {
+        // Guarantee a generous escape window (0.42 z-units) so 2-lane swerves are always possible
+        if (dz < 0.42) {
           if (h.lane === 0) lane0Blocked = true;
           else if (h.lane === 1) lane1Blocked = true;
           else if (h.lane === 2) lane2Blocked = true;
