@@ -401,21 +401,49 @@ class GameScene extends Phaser.Scene {
   }
 
   /* =========================================================
-   * INPUT (TAP ANYWHERE LEFT/RIGHT SCREEN HALF + KEYBOARD)
+   * INPUT (HOLD LEFT/RIGHT SCREEN HALF + KEYBOARD)
    * ========================================================= */
   _setupInput() {
+    this.pointerHoldDir = 0;
+    this.activePointerId = null;
+
     this.input.on('pointerdown', (pointer) => {
       if (this.state !== 'playing') return;
       // Ignore taps inside the very top HUD bar
       if (pointer.y < 85) return;
+      this.activePointerId = pointer.id;
       const dir = pointer.x < this.W * 0.5 ? -1 : 1;
-      this.moveLane(dir);
+      if (this.pointerHoldDir !== dir) {
+        window.EgyptAudio.playSwipe();
+        const py = this.zToY(this.cfg.PLAYER_Z);
+        this._spawnBurst(this.playerX, py + 6, 4, 0xcab08d, 50);
+      }
+      this.pointerHoldDir = dir;
     });
 
-    this.input.keyboard.on('keydown-LEFT', () => this.moveLane(-1));
-    this.input.keyboard.on('keydown-RIGHT', () => this.moveLane(1));
-    this.input.keyboard.on('keydown-A', () => this.moveLane(-1));
-    this.input.keyboard.on('keydown-D', () => this.moveLane(1));
+    this.input.on('pointermove', (pointer) => {
+      if (this.state !== 'playing') return;
+      if (this.activePointerId === pointer.id && pointer.isDown) {
+        this.pointerHoldDir = pointer.x < this.W * 0.5 ? -1 : 1;
+      }
+    });
+
+    const releasePointer = (pointer) => {
+      if (this.activePointerId === pointer.id || !pointer.isDown) {
+        this.pointerHoldDir = 0;
+        this.activePointerId = null;
+      }
+    };
+    this.input.on('pointerup', releasePointer);
+    this.input.on('pointerupoutside', releasePointer);
+    this.input.on('gameout', () => {
+      this.pointerHoldDir = 0;
+      this.activePointerId = null;
+    });
+
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.keyA = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
+    this.keyD = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
     this.input.keyboard.on('keydown-ESC', () => {
       if (this.state === 'playing') this.pauseRun();
       else if (this.state === 'paused') this.resumeRun();
@@ -424,14 +452,15 @@ class GameScene extends Phaser.Scene {
 
   moveLane(dir) {
     if (this.state !== 'playing') return;
-    const next = Phaser.Math.Clamp(this.currentLane + dir, 0, 2);
-    if (next !== this.currentLane) {
-      this.currentLane = next;
-      const py = this.zToY(this.cfg.PLAYER_Z);
-      this.playerTargetX = this.laneXAtY(this.currentLane, py);
-      window.EgyptAudio.playSwipe();
-      this._spawnBurst(this.playerX, py + 6, 4, 0xcab08d, 50);
-    }
+    const py = this.zToY(this.cfg.PLAYER_Z);
+    const roadHW = this.roadHalfWidthAtY(py);
+    const minX = this.centerX - roadHW * 0.68;
+    const maxX = this.centerX + roadHW * 0.68;
+    const step = (maxX - minX) * 0.45;
+    this.playerX = Phaser.Math.Clamp(this.playerX + dir * step, minX, maxX);
+    this.playerTargetX = this.playerX;
+    window.EgyptAudio.playSwipe();
+    this._spawnBurst(this.playerX, py + 6, 4, 0xcab08d, 50);
   }
 
   /* =========================================================
@@ -459,6 +488,8 @@ class GameScene extends Phaser.Scene {
     this.playerX = this.laneXAtY(1, py);
     this.playerTargetX = this.playerX;
     this.playerTilt = 0;
+    this.pointerHoldDir = 0;
+    this.activePointerId = null;
     this.bumpCooldown = 0;
     this.crash = null;
     if (this.crashMenuTimer) {
@@ -539,6 +570,8 @@ class GameScene extends Phaser.Scene {
   pauseRun() {
     if (this.state !== 'playing') return;
     this.state = 'paused';
+    this.pointerHoldDir = 0;
+    this.activePointerId = null;
     window.EgyptAudio.stopEngine();
     window.EgyptUI.showScreen('pause');
   }
@@ -1070,11 +1103,30 @@ class GameScene extends Phaser.Scene {
     window.EgyptAudio.updateEngineSpeed(speedRatio);
 
     const py = this.zToY(this.cfg.PLAYER_Z);
-    this.playerTargetX = this.laneXAtY(this.currentLane, py);
-    const dx = this.playerTargetX - this.playerX;
-    this.playerX += dx * (1 - Math.exp(-19 * dt));
-    const targetTilt = Phaser.Math.Clamp(dx * 0.0018, -0.14, 0.14);
-    this.playerTilt += (targetTilt - this.playerTilt) * (1 - Math.exp(-18 * dt));
+    const roadHW = this.roadHalfWidthAtY(py);
+    const minX = this.centerX - roadHW * 0.68;
+    const maxX = this.centerX + roadHW * 0.68;
+
+    const keyDir =
+      (this.cursors && this.cursors.left.isDown) || (this.keyA && this.keyA.isDown)
+        ? -1
+        : (this.cursors && this.cursors.right.isDown) || (this.keyD && this.keyD.isDown)
+          ? 1
+          : 0;
+    const moveDir = keyDir !== 0 ? keyDir : this.pointerHoldDir;
+
+    if (moveDir !== 0) {
+      const steerSpeed = 460;
+      this.playerX = Phaser.Math.Clamp(this.playerX + moveDir * steerSpeed * dt, minX, maxX);
+    }
+    this.playerTargetX = this.playerX;
+
+    // Keep currentLane synced to nearest lane
+    const normX = (this.playerX - this.centerX) / Math.max(1, roadHW);
+    this.currentLane = normX < -0.32 ? 0 : normX > 0.32 ? 2 : 1;
+
+    const targetTilt = moveDir * 0.14;
+    this.playerTilt += (targetTilt - this.playerTilt) * (1 - Math.exp(-16 * dt));
 
     const gentleSuspension = Math.sin(tSec * 7.5) * 1.1;
     this.player.setPosition(this.playerX, py + gentleSuspension);
