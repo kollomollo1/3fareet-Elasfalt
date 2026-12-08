@@ -1292,7 +1292,7 @@ class GameScene extends Phaser.Scene {
       v.shadow.setSize(v.sprite.displayWidth * 0.88, 26 * persp);
       v.shadow.setDepth(29 + v.z * 52);
 
-      if (!v.bumped && Math.abs(v.z - pz) < zWin) {
+      if (Math.abs(v.z - pz) < zWin) {
         const roadHW = this.roadHalfWidthAtY(y);
         const laneDist = Math.abs(this.playerX - x);
         const hitHalfW = roadHW * 0.26;
@@ -1306,24 +1306,38 @@ class GameScene extends Phaser.Scene {
             this._triggerGameOver(v.type, x);
             return;
           }
-          // Low or medium speed: recoil away from hit, slow down, then recover and keep driving
-          v.bumped = true;
-          if (this.bumpCooldown <= 0) {
+
+          // Low or medium speed: prevent clipping through the vehicle
+          const py = this.zToY(pz);
+          const minX = this.centerX - roadHW * 0.68;
+          const maxX = this.centerX + roadHW * 0.68;
+          let pushDir = this.playerX >= x ? 1 : -1;
+          if (Math.abs(this.playerX - x) <= 8) {
+            pushDir = x >= this.centerX ? -1 : 1;
+          }
+          // If pushing outward would hit the curb, push toward road center instead
+          if (pushDir < 0 && x - hitHalfW < minX) pushDir = 1;
+          else if (pushDir > 0 && x + hitHalfW > maxX) pushDir = -1;
+
+          if (v.z <= pz) {
+            // Vehicle is ahead of the tuk-tuk: keep it in front so it doesn't pass through
+            v.z = Math.min(v.z, pz - zWin - 0.012);
+          } else {
+            // Side-by-side: push tuk-tuk outside the vehicle's width
+            this.playerX = Phaser.Math.Clamp(x + pushDir * hitHalfW, minX, maxX);
+            this.playerTargetX = this.playerX;
+          }
+
+          if (!v.bumped && this.bumpCooldown <= 0) {
+            v.bumped = true;
             this.bumpCooldown = 0.75;
             this.bumpSlowFactor = 0.42;
             window.EgyptAudio.playCrash();
             this.cameras.main.shake(150, 0.007);
-            const py = this.zToY(pz);
             this._spawnBurst(this.playerX, py - 10, 10, 0xf2b738, 105);
             this._spawnBurst(this.playerX, py - 10, 7, 0x8f7a62, 85);
-            let recoilDir = 1;
-            if (Math.abs(this.playerX - x) > 8) {
-              recoilDir = this.playerX >= x ? 1 : -1;
-            } else {
-              recoilDir = this.playerX >= this.centerX ? -1 : 1;
-            }
-            this.recoilVx = recoilDir * 360;
-            this.playerTilt = recoilDir * 0.24;
+            this.recoilVx = pushDir * 360;
+            this.playerTilt = pushDir * 0.24;
           }
         }
       }
