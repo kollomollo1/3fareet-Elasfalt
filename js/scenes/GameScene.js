@@ -945,27 +945,17 @@ class GameScene extends Phaser.Scene {
     return this.vehicleBag.pop();
   }
 
-  _trySpawnSingleVehicle(forcedSide = null) {
+  _trySpawnSingleVehicle() {
     const slot = this.trafficPool.find((v) => !v.active);
     if (!slot) return false;
 
     const spec = this._drawNextVehicleSpec();
-    // Left half (lanes 0, 1): forward slower (0.42–0.55) so tuk-tuk overtakes them moving down on screen;
-    // Right half (lanes 2, 3): forward faster (1.24–1.38) moving up on screen.
-    const goUp = forcedSide !== null ? forcedSide === 'right' : Math.random() < 0.46;
-    const actualSpawnZ = goUp ? 1.14 : -0.09 - Math.random() * 0.05;
-    const actualDriveFactor = goUp
-      ? 1.24 + Math.random() * 0.14
-      : spec.driveFactor;
-    const relFactor = 1.0 - actualDriveFactor;
+    const spawnZ = -0.09 - Math.random() * 0.05;
+    const relFactor = 1.0 - spec.driveFactor;
 
-    const lanes = goUp ? [2, 3] : [0, 1];
+    const lanes = [0, 1, 2, 3];
     Phaser.Utils.Array.Shuffle(lanes);
-    const chosenLane = lanes.find((ln) => {
-      // Never spawn an upward overtaking vehicle directly behind the player's current lane
-      if (goUp && ln === this.currentLane) return false;
-      return this._canSafelySpawn(ln, actualSpawnZ, relFactor);
-    });
+    const chosenLane = lanes.find((ln) => this._canSafelySpawn(ln, spawnZ, relFactor));
     if (chosenLane === undefined) {
       const insertAt = Math.floor(Math.random() * (this.vehicleBag.length + 1));
       this.vehicleBag.splice(insertAt, 0, spec);
@@ -977,8 +967,8 @@ class GameScene extends Phaser.Scene {
     slot.bumped = false;
     slot.type = spec.type;
     slot.lane = chosenLane;
-    slot.z = actualSpawnZ;
-    slot.driveFactor = actualDriveFactor;
+    slot.z = spawnZ;
+    slot.driveFactor = spec.driveFactor;
     slot.sprite.setTexture(spec.type);
     slot.sprite.setOrigin(0.5, spec.originY || 0.89);
     slot.baseScale = (spec.desiredW * 0.84) / Math.max(1, slot.sprite.width);
@@ -988,15 +978,14 @@ class GameScene extends Phaser.Scene {
   }
 
   _spawnTrafficVehicle(speedRatio = 0) {
-    const firstRight = Math.random() < 0.46;
-    const spawnedFirst = this._trySpawnSingleVehicle(firstRight ? 'right' : 'left');
+    const spawnedFirst = this._trySpawnSingleVehicle();
     if (!spawnedFirst) return;
 
     // Frequently spawn a second vehicle in another lane to create a 2-car squeeze
     // that forces quick swerving while _canSafelySpawn still guarantees an open lane.
     const pairChance = 0.48 + Phaser.Math.Clamp(speedRatio, 0, 1) * 0.24;
     if (Math.random() < pairChance) {
-      this._trySpawnSingleVehicle(Math.random() < 0.45 ? 'right' : 'left');
+      this._trySpawnSingleVehicle();
     }
   }
 
