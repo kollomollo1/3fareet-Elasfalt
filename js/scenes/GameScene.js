@@ -238,23 +238,6 @@ class GameScene extends Phaser.Scene {
       g.closePath();
       g.fillPath();
 
-      // Dashed yellow divider between oncoming lane (0) and same-direction lanes (1, 2)
-      if (!isBlack) {
-        const divFactor = -0.32;
-        const divW0 = Math.max(1.5, 4.5 * this.scaleAtY(y0));
-        const divW1 = Math.max(1.5, 4.5 * this.scaleAtY(y1));
-        const dx0 = this.centerX + hw0 * divFactor;
-        const dx1 = this.centerX + hw1 * divFactor;
-        g.fillStyle(0xf5c842, 0.72);
-        g.beginPath();
-        g.moveTo(dx0 - divW0 * 0.5, y0);
-        g.lineTo(dx0 + divW0 * 0.5, y0);
-        g.lineTo(dx1 + divW1 * 0.5, y1);
-        g.lineTo(dx1 - divW1 * 0.5, y1);
-        g.closePath();
-        g.fillPath();
-      }
-
       // Alternating black and white painted roadside curbs
       const curbColor = isBlack ? 0x1b1b1d : 0xf3f1eb;
       g.fillStyle(curbColor, 0.96);
@@ -354,20 +337,15 @@ class GameScene extends Phaser.Scene {
     for (let i = 0; i < 18; i++) {
       const shadow = this.add.ellipse(0, 0, 108, 36, 0x120c06, 0.42).setVisible(false).setDepth(28);
       const sprite = this.add.image(0, 0, 'taxi_white').setOrigin(0.5, 0.88).setVisible(false).setDepth(29);
-      const headlightL = this.add.ellipse(0, 0, 16, 10, 0xfff6b3, 0.85).setVisible(false).setDepth(30);
-      const headlightR = this.add.ellipse(0, 0, 16, 10, 0xfff6b3, 0.85).setVisible(false).setDepth(30);
       this.trafficPool.push({
         active: false,
-        oncoming: false,
         type: 'taxi_white',
         z: 0,
         lane: 1,
         driveFactor: 0.46,
         baseScale: 0.46,
         sprite,
-        shadow,
-        headlightL,
-        headlightR
+        shadow
       });
     }
     this.vehicleBag = [];
@@ -537,11 +515,8 @@ class GameScene extends Phaser.Scene {
     }
     for (const v of this.trafficPool) {
       v.active = false;
-      v.oncoming = false;
       v.sprite.setVisible(false);
       v.shadow.setVisible(false);
-      v.headlightL.setVisible(false);
-      v.headlightR.setVisible(false);
     }
     for (const s of this.sceneryPool) {
       s.active = false;
@@ -882,8 +857,9 @@ class GameScene extends Phaser.Scene {
       if (v.active) hazards.push({ lane: v.lane, z: v.z, factor: 1.0 - v.driveFactor });
     }
 
-    const vNew = Math.max(0.1, this.speed * relFactor);
-    const maxTime = (1.15 - spawnZ) / vNew;
+    const vNew = this.speed * relFactor;
+    if (Math.abs(vNew) < 0.05) return false;
+    const maxTime = vNew > 0 ? (1.15 - spawnZ) / vNew : (-0.10 - spawnZ) / vNew;
     const step = 0.08;
 
     for (let t = 0; t <= maxTime; t += step) {
@@ -894,7 +870,7 @@ class GameScene extends Phaser.Scene {
 
       for (const h of hazards) {
         const zh = h.z + this.speed * h.factor * t;
-        if (zh > 1.15) continue;
+        if (zh > 1.15 || zh < -0.12) continue;
 
         const dz = Math.abs(zh - zNew);
         // Prevent same-lane overlap/overtaking collision
@@ -968,18 +944,22 @@ class GameScene extends Phaser.Scene {
     return this.vehicleBag.pop();
   }
 
-  _trySpawnSingleVehicle(spawnZ = -0.09) {
+  _trySpawnSingleVehicle(spawnZ = -0.09, allowUpward = true) {
     const slot = this.trafficPool.find((v) => !v.active);
     if (!slot) return false;
 
     const spec = this._drawNextVehicleSpec();
-    const oncomingDriveFactor = -(0.25 + Math.random() * 0.15);
+    const goUp = allowUpward && spawnZ <= 0 && Math.random() < 0.30;
+    const actualSpawnZ = goUp ? 1.14 : spawnZ;
+    const actualDriveFactor = goUp ? 1.24 + Math.random() * 0.14 : spec.driveFactor;
+    const relFactor = 1.0 - actualDriveFactor;
 
     const lanes = [0, 1, 2];
     Phaser.Utils.Array.Shuffle(lanes);
     const chosenLane = lanes.find((ln) => {
-      const df = ln === 0 ? oncomingDriveFactor : spec.driveFactor;
-      return this._canSafelySpawn(ln, spawnZ, 1.0 - df);
+      // Never spawn an upward overtaking vehicle directly behind the player's current lane
+      if (goUp && ln === this.currentLane) return false;
+      return this._canSafelySpawn(ln, actualSpawnZ, relFactor);
     });
     if (chosenLane === undefined) {
       // Return unused spec to a random position in the bag so every vehicle still appears
@@ -988,27 +968,23 @@ class GameScene extends Phaser.Scene {
       return false;
     }
 
-    const isOncoming = chosenLane === 0;
     this.lastVehicleType = spec.type;
     slot.active = true;
     slot.bumped = false;
-    slot.oncoming = isOncoming;
     slot.type = spec.type;
     slot.lane = chosenLane;
-    slot.z = spawnZ;
-    slot.driveFactor = isOncoming ? oncomingDriveFactor : spec.driveFactor;
+    slot.z = actualSpawnZ;
+    slot.driveFactor = actualDriveFactor;
     slot.sprite.setTexture(spec.type);
     slot.sprite.setOrigin(0.5, spec.originY || 0.89);
     slot.baseScale = spec.desiredW / Math.max(1, slot.sprite.width);
     slot.sprite.setVisible(true);
     slot.shadow.setVisible(true);
-    slot.headlightL.setVisible(isOncoming);
-    slot.headlightR.setVisible(isOncoming);
     return true;
   }
 
   _spawnTrafficVehicle(speedRatio = 0) {
-    const spawnedFirst = this._trySpawnSingleVehicle(-0.09);
+    const spawnedFirst = this._trySpawnSingleVehicle(-0.09, true);
     if (!spawnedFirst) return;
 
     // Frequently spawn a second vehicle in another lane to create a 2-car squeeze
@@ -1016,7 +992,7 @@ class GameScene extends Phaser.Scene {
     const pairChance = 0.45 + Phaser.Math.Clamp(speedRatio, 0, 1) * 0.25;
     if (Math.random() < pairChance) {
       const staggerZ = -0.09 - (0.02 + Math.random() * 0.06);
-      this._trySpawnSingleVehicle(staggerZ);
+      this._trySpawnSingleVehicle(staggerZ, false);
     }
   }
 
@@ -1319,14 +1295,6 @@ class GameScene extends Phaser.Scene {
     v.shadow.setPosition(x, y + 7 * persp);
     v.shadow.setSize(v.sprite.displayWidth * 0.88, 26 * persp);
     v.shadow.setDepth(29 + v.z * 52);
-
-    if (v.oncoming) {
-      const hlOffsetX = v.sprite.displayWidth * 0.28;
-      const hlY = y - v.sprite.displayHeight * 0.16;
-      const hlDepth = 31 + v.z * 52;
-      v.headlightL.setPosition(x - hlOffsetX, hlY).setSize(18 * persp, 11 * persp).setDepth(hlDepth);
-      v.headlightR.setPosition(x + hlOffsetX, hlY).setSize(18 * persp, 11 * persp).setDepth(hlDepth);
-    }
     return { x, y };
   }
 
@@ -1339,13 +1307,10 @@ class GameScene extends Phaser.Scene {
 
       const relSpeed = this.speed * (1 - v.driveFactor);
       v.z += relSpeed * dt;
-      if (v.z > 1.22) {
+      if (v.z > 1.22 || v.z < -0.14) {
         v.active = false;
-        v.oncoming = false;
         v.sprite.setVisible(false);
         v.shadow.setVisible(false);
-        v.headlightL.setVisible(false);
-        v.headlightR.setVisible(false);
         continue;
       }
 
@@ -1380,7 +1345,7 @@ class GameScene extends Phaser.Scene {
           if (pushDir < 0 && x - solidHalfW < minX) pushDir = 1;
           else if (pushDir > 0 && x + solidHalfW > maxX) pushDir = -1;
 
-          if (v.z <= pz - 0.02) {
+          if (v.driveFactor < 1.0 && v.z <= pz - 0.02) {
             // Rear-end impact: keep vehicle clearly ahead of tuk-tuk roof (pz - 0.115)
             v.z = Math.min(v.z, pz - 0.115);
             this._positionTrafficVehicle(v);
