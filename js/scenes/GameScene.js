@@ -602,6 +602,8 @@ class GameScene extends Phaser.Scene {
     this.state = 'crashing';
     window.EgyptAudio.stopEngine();
     window.EgyptAudio.playCrash();
+    const hitPan = typeof hitX === 'number' ? Phaser.Math.Clamp((hitX - this.centerX) / (this.W * 0.4), -0.85, 0.85) : 0;
+    window.EgyptAudio.playVehicleHorn(this._hornCategoryForType(hitType), hitPan, 1.0);
 
     const speedRatio = Phaser.Math.Clamp(
       (this.speed - this.cfg.START_SPEED) / (this.cfg.MAX_SPEED - this.cfg.START_SPEED),
@@ -1351,6 +1353,8 @@ class GameScene extends Phaser.Scene {
             this.bumpSlowFactor = 0.35;
             this.recoilLockTimer = 0.22;
             window.EgyptAudio.playCrash();
+            const pan = (v.lane - 1) * 0.45;
+            window.EgyptAudio.playVehicleHorn(this._hornCategoryForType(v.type), pan, 1.0);
             this.cameras.main.shake(150, 0.007);
             this._spawnBurst(this.playerX, py - 10, 10, 0xf2b738, 105);
             this._spawnBurst(this.playerX, py - 10, 7, 0x8f7a62, 85);
