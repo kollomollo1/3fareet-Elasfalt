@@ -238,20 +238,6 @@ class GameScene extends Phaser.Scene {
       g.closePath();
       g.fillPath();
 
-      // Dashed center divider splitting the road into two equal halves
-      if (!isBlack) {
-        const divW0 = Math.max(2, 5 * this.scaleAtY(y0));
-        const divW1 = Math.max(2, 5 * this.scaleAtY(y1));
-        g.fillStyle(0xf5c842, 0.82);
-        g.beginPath();
-        g.moveTo(this.centerX - divW0 * 0.5, y0);
-        g.lineTo(this.centerX + divW0 * 0.5, y0);
-        g.lineTo(this.centerX + divW1 * 0.5, y1);
-        g.lineTo(this.centerX - divW1 * 0.5, y1);
-        g.closePath();
-        g.fillPath();
-      }
-
       // Alternating black and white painted roadside curbs
       const curbColor = isBlack ? 0x1b1b1d : 0xf3f1eb;
       g.fillStyle(curbColor, 0.96);
@@ -959,10 +945,12 @@ class GameScene extends Phaser.Scene {
     if (!slot) return false;
 
     const spec = this._drawNextVehicleSpec();
-    // Left half (lanes 0, 1) goes DOWN; Right half (lanes 2, 3) goes UP
+    // Left half (lanes 0, 1) goes DOWN (opposite direction); Right half (lanes 2, 3) goes UP
     const goUp = forcedSide !== null ? forcedSide === 'right' : Math.random() < 0.46;
     const actualSpawnZ = goUp ? 1.14 : -0.09 - Math.random() * 0.05;
-    const actualDriveFactor = goUp ? 1.24 + Math.random() * 0.14 : spec.driveFactor;
+    const actualDriveFactor = goUp
+      ? 1.24 + Math.random() * 0.14
+      : -(0.22 + Math.random() * 0.14);
     const relFactor = 1.0 - actualDriveFactor;
 
     const lanes = goUp ? [2, 3] : [0, 1];
