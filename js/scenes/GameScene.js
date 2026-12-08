@@ -945,47 +945,18 @@ class GameScene extends Phaser.Scene {
     return this.vehicleBag.pop();
   }
 
-  _getOncomingSpecs() {
-    if (!this._oncomingSpecs) {
-      const candidates = [
-        { type: 'front_van_suzuki', desiredW: 112, originY: 0.90 },
-        { type: 'front_tuktuk_yellow', desiredW: 102, originY: 0.91 },
-        { type: 'front_car_black', desiredW: 120, originY: 0.90 },
-        { type: 'front_car_red', desiredW: 120, originY: 0.90 },
-        { type: 'front_pickup_white', desiredW: 122, originY: 0.89 },
-        { type: 'front_taxi_white', desiredW: 120, originY: 0.90 }
-      ];
-      this._oncomingSpecs = candidates.filter((c) => this.textures.exists(c.type));
-    }
-    return this._oncomingSpecs;
-  }
-
-  _drawNextOncomingSpec() {
-    if (!this.oncomingBag || this.oncomingBag.length === 0) {
-      this.oncomingBag = this._getOncomingSpecs().slice();
-      Phaser.Utils.Array.Shuffle(this.oncomingBag);
-      if (this.lastOncomingType && this.oncomingBag.length > 1 && this.oncomingBag[this.oncomingBag.length - 1].type === this.lastOncomingType) {
-        const swapIdx = Math.floor(Math.random() * (this.oncomingBag.length - 1));
-        const lastIdx = this.oncomingBag.length - 1;
-        [this.oncomingBag[swapIdx], this.oncomingBag[lastIdx]] = [this.oncomingBag[lastIdx], this.oncomingBag[swapIdx]];
-      }
-    }
-    return this.oncomingBag.pop();
-  }
-
   _trySpawnSingleVehicle(forcedSide = null) {
     const slot = this.trafficPool.find((v) => !v.active);
     if (!slot) return false;
 
-    // Left half (lanes 0, 1) goes DOWN (front-facing oncoming); Right half (lanes 2, 3) goes UP (rear-view)
+    const spec = this._drawNextVehicleSpec();
+    // Left half (lanes 0, 1): forward slower (0.42–0.55) so tuk-tuk overtakes them moving down on screen;
+    // Right half (lanes 2, 3): forward faster (1.24–1.38) moving up on screen.
     const goUp = forcedSide !== null ? forcedSide === 'right' : Math.random() < 0.46;
-    const spec = goUp ? this._drawNextVehicleSpec() : this._drawNextOncomingSpec();
-    if (!spec) return false;
-
     const actualSpawnZ = goUp ? 1.14 : -0.09 - Math.random() * 0.05;
     const actualDriveFactor = goUp
       ? 1.24 + Math.random() * 0.14
-      : -(0.22 + Math.random() * 0.14);
+      : spec.driveFactor;
     const relFactor = 1.0 - actualDriveFactor;
 
     const lanes = goUp ? [2, 3] : [0, 1];
@@ -996,14 +967,12 @@ class GameScene extends Phaser.Scene {
       return this._canSafelySpawn(ln, actualSpawnZ, relFactor);
     });
     if (chosenLane === undefined) {
-      const targetBag = goUp ? this.vehicleBag : this.oncomingBag;
-      const insertAt = Math.floor(Math.random() * (targetBag.length + 1));
-      targetBag.splice(insertAt, 0, spec);
+      const insertAt = Math.floor(Math.random() * (this.vehicleBag.length + 1));
+      this.vehicleBag.splice(insertAt, 0, spec);
       return false;
     }
 
-    if (goUp) this.lastVehicleType = spec.type;
-    else this.lastOncomingType = spec.type;
+    this.lastVehicleType = spec.type;
     slot.active = true;
     slot.bumped = false;
     slot.type = spec.type;
