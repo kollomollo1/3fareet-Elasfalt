@@ -334,7 +334,7 @@ class GameScene extends Phaser.Scene {
 
   _initTrafficPool() {
     this.trafficPool = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 18; i++) {
       const shadow = this.add.ellipse(0, 0, 108, 36, 0x120c06, 0.42).setVisible(false).setDepth(28);
       const sprite = this.add.image(0, 0, 'taxi_white').setOrigin(0.5, 0.88).setVisible(false).setDepth(29);
       this.trafficPool.push({
@@ -564,10 +564,23 @@ class GameScene extends Phaser.Scene {
     window.EgyptAudio.stopEngine();
     window.EgyptAudio.playCrash();
 
-    this.cameras.main.shake(240, 0.011);
+    const speedRatio = Phaser.Math.Clamp(
+      (this.speed - this.cfg.START_SPEED) / (this.cfg.MAX_SPEED - this.cfg.START_SPEED),
+      0,
+      1
+    );
+    const isHighSpeedCrash = speedRatio >= 0.65;
+
     const py = this.zToY(this.cfg.PLAYER_Z);
-    this._spawnBurst(this.playerX, py - 12, 16, 0xf2b738, 145);
-    this._spawnBurst(this.playerX, py - 12, 12, 0x8f7a62, 110);
+    if (isHighSpeedCrash) {
+      this.cameras.main.shake(240, 0.011);
+      this._spawnBurst(this.playerX, py - 12, 16, 0xf2b738, 145);
+      this._spawnBurst(this.playerX, py - 12, 12, 0x8f7a62, 110);
+    } else {
+      this.cameras.main.shake(150, 0.006);
+      this._spawnBurst(this.playerX, py - 10, 8, 0xf2b738, 95);
+      this._spawnBurst(this.playerX, py - 10, 6, 0x8f7a62, 75);
+    }
 
     // Switch origin to center of mass so flips/tumbles look physically natural
     const offsetCenterY = this.player.displayHeight * (0.78 - 0.5);
@@ -585,16 +598,18 @@ class GameScene extends Phaser.Scene {
 
     this.crash = {
       t: 0,
-      duration: 1.38,
+      willFlip: isHighSpeedCrash,
+      duration: isHighSpeedCrash ? 1.38 : 0.92,
       x: this.playerX,
       groundY: centerGroundY,
       shadowGroundY: py + 14,
       height: 0,
-      vx: dir * (115 + Math.random() * 35),
-      vh: 560,
+      vx: isHighSpeedCrash ? dir * (115 + Math.random() * 35) : dir * (68 + Math.random() * 24),
+      vh: isHighSpeedCrash ? 560 : 0,
       gravity: 1380,
       angle: this.playerTilt,
-      angVel: dir * 9.8,
+      targetTilt: dir * (0.14 + Math.random() * 0.08),
+      angVel: isHighSpeedCrash ? dir * 9.8 : 0,
       bounces: 0,
       curbMinX: 90,
       curbMaxX: this.W - 90
@@ -612,7 +627,7 @@ class GameScene extends Phaser.Scene {
     else if (hitType && hitType.startsWith('tricycle_')) reason = 'اصطدمت بتروسيكل في الطريق!';
     else if (hitType && hitType.startsWith('car_')) reason = 'اصطدمت بسيارة ملاكي في الطريق!';
 
-    this.crashMenuTimer = this.time.delayedCall(1420, () => {
+    this.crashMenuTimer = this.time.delayedCall(isHighSpeedCrash ? 1420 : 950, () => {
       if (this.state === 'crashing' || this.state === 'gameover') {
         this.state = 'gameover';
         window.EgyptUI.showGameOver({
@@ -630,21 +645,34 @@ class GameScene extends Phaser.Scene {
     if (!c) return;
     c.t += dt;
 
-    // Parabolic height & gravity
-    c.vh -= c.gravity * dt;
-    c.height += c.vh * dt;
-
     // Horizontal motion with curb bounce and friction
     c.x += c.vx * dt;
     if (c.x < c.curbMinX) {
       c.x = c.curbMinX;
-      c.vx = Math.abs(c.vx) * 0.65;
+      c.vx = Math.abs(c.vx) * (c.willFlip ? 0.65 : 0.45);
       c.angVel *= -0.7;
     } else if (c.x > c.curbMaxX) {
       c.x = c.curbMaxX;
-      c.vx = -Math.abs(c.vx) * 0.65;
+      c.vx = -Math.abs(c.vx) * (c.willFlip ? 0.65 : 0.45);
       c.angVel *= -0.7;
     }
+
+    if (!c.willFlip) {
+      // Low/medium-speed crash: skid and tilt slightly without flipping over
+      c.vx *= Math.exp(-6.5 * dt);
+      c.angle += (c.targetTilt - c.angle) * (1 - Math.exp(-10 * dt));
+      this.player.setPosition(c.x, c.groundY);
+      this.player.setRotation(c.angle);
+      this.player.setScale(this.playerBaseScale);
+      this.playerShadow.setPosition(c.x, c.shadowGroundY);
+      this.playerShadow.setScale(1, 1);
+      this.playerShadow.setAlpha(0.46);
+      return;
+    }
+
+    // Parabolic height & gravity for high-speed flip
+    c.vh -= c.gravity * dt;
+    c.height += c.vh * dt;
 
     // Ground bounce restitution
     if (c.height <= 0) {
@@ -804,11 +832,11 @@ class GameScene extends Phaser.Scene {
 
         const dz = Math.abs(zh - zNew);
         // Prevent same-lane overlap/overtaking collision
-        if (h.lane === candidateLane && dz < 0.36) {
+        if (h.lane === candidateLane && dz < 0.28) {
           return false;
         }
-        // Check if other lanes are blocked within generous escape window
-        if (dz < 0.26) {
+        // Check if other lanes are blocked within guaranteed escape window
+        if (dz < 0.24) {
           if (h.lane === 0) lane0Blocked = true;
           else if (h.lane === 1) lane1Blocked = true;
           else if (h.lane === 2) lane2Blocked = true;
@@ -874,34 +902,48 @@ class GameScene extends Phaser.Scene {
     return this.vehicleBag.pop();
   }
 
-  _spawnTrafficVehicle() {
+  _trySpawnSingleVehicle(spawnZ = -0.09) {
     const slot = this.trafficPool.find((v) => !v.active);
-    if (!slot) return;
+    if (!slot) return false;
 
     const spec = this._drawNextVehicleSpec();
     const relFactor = 1.0 - spec.driveFactor;
 
     const lanes = [0, 1, 2];
     Phaser.Utils.Array.Shuffle(lanes);
-    const chosenLane = lanes.find((ln) => this._canSafelySpawn(ln, -0.09, relFactor));
+    const chosenLane = lanes.find((ln) => this._canSafelySpawn(ln, spawnZ, relFactor));
     if (chosenLane === undefined) {
       // Return unused spec to a random position in the bag so every vehicle still appears
       const insertAt = Math.floor(Math.random() * (this.vehicleBag.length + 1));
       this.vehicleBag.splice(insertAt, 0, spec);
-      return;
+      return false;
     }
 
     this.lastVehicleType = spec.type;
     slot.active = true;
     slot.type = spec.type;
     slot.lane = chosenLane;
-    slot.z = -0.09;
+    slot.z = spawnZ;
     slot.driveFactor = spec.driveFactor;
     slot.sprite.setTexture(spec.type);
     slot.sprite.setOrigin(0.5, spec.originY || 0.89);
     slot.baseScale = spec.desiredW / Math.max(1, slot.sprite.width);
     slot.sprite.setVisible(true);
     slot.shadow.setVisible(true);
+    return true;
+  }
+
+  _spawnTrafficVehicle(speedRatio = 0) {
+    const spawnedFirst = this._trySpawnSingleVehicle(-0.09);
+    if (!spawnedFirst) return;
+
+    // Frequently spawn a second vehicle in another lane to create a 2-car squeeze
+    // that forces quick swerving while _canSafelySpawn still guarantees 1 open lane.
+    const pairChance = 0.45 + Phaser.Math.Clamp(speedRatio, 0, 1) * 0.25;
+    if (Math.random() < pairChance) {
+      const staggerZ = -0.09 - (0.02 + Math.random() * 0.06);
+      this._trySpawnSingleVehicle(staggerZ);
+    }
   }
 
   _hornCategoryForType(type) {
@@ -1027,7 +1069,7 @@ class GameScene extends Phaser.Scene {
     const py = this.zToY(this.cfg.PLAYER_Z);
     this.playerTargetX = this.laneXAtY(this.currentLane, py);
     const dx = this.playerTargetX - this.playerX;
-    this.playerX += dx * (1 - Math.exp(-16 * dt));
+    this.playerX += dx * (1 - Math.exp(-19 * dt));
     const targetTilt = Phaser.Math.Clamp(dx * 0.0018, -0.14, 0.14);
     this.playerTilt += (targetTilt - this.playerTilt) * (1 - Math.exp(-18 * dt));
 
@@ -1044,9 +1086,9 @@ class GameScene extends Phaser.Scene {
 
     this.trafficTimer -= dt;
     if (this.trafficTimer <= 0) {
-      this._spawnTrafficVehicle();
-      const minTrafficGap = Math.max(0.85, 1.65 - speedRatio * 0.55);
-      this.trafficTimer = minTrafficGap + Math.random() * 0.55;
+      this._spawnTrafficVehicle(speedRatio);
+      const minTrafficGap = Math.max(0.58, 1.15 - speedRatio * 0.42);
+      this.trafficTimer = minTrafficGap + Math.random() * 0.35;
     }
 
     this.coinTimer -= dt;
