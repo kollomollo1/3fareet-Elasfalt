@@ -1309,7 +1309,9 @@ class GameScene extends Phaser.Scene {
       if (Math.abs(v.z - pz) < zWin) {
         const roadHW = this.roadHalfWidthAtY(y);
         const laneDist = Math.abs(this.playerX - x);
-        const hitHalfW = roadHW * 0.27;
+        const visualSumHalfW = (v.sprite.displayWidth + this.player.displayWidth) * 0.5;
+        const hitHalfW = Math.max(roadHW * 0.28, visualSumHalfW * 0.72);
+        const solidHalfW = Math.max(roadHW * 0.42, visualSumHalfW * 0.88);
         if (laneDist < hitHalfW) {
           const speedRatio = Phaser.Math.Clamp(
             (this.speed - this.cfg.START_SPEED) / (this.cfg.MAX_SPEED - this.cfg.START_SPEED),
@@ -1330,16 +1332,16 @@ class GameScene extends Phaser.Scene {
             pushDir = x >= this.centerX ? -1 : 1;
           }
           // If pushing outward would hit the curb, push toward road center instead
-          if (pushDir < 0 && x - hitHalfW < minX) pushDir = 1;
-          else if (pushDir > 0 && x + hitHalfW > maxX) pushDir = -1;
+          if (pushDir < 0 && x - solidHalfW < minX) pushDir = 1;
+          else if (pushDir > 0 && x + solidHalfW > maxX) pushDir = -1;
 
-          if (v.z <= pz - 0.025) {
-            // Rear-end impact: keep vehicle ahead of tuk-tuk and update its sprite immediately
-            v.z = pz - zWin - 0.015;
+          if (v.z <= pz - 0.02) {
+            // Rear-end impact: keep vehicle clearly ahead of tuk-tuk roof (pz - 0.115)
+            v.z = Math.min(v.z, pz - 0.115);
             this._positionTrafficVehicle(v);
           } else {
-            // Side impact: push tuk-tuk outside vehicle's width immediately
-            this.playerX = Phaser.Math.Clamp(x + pushDir * hitHalfW, minX, maxX);
+            // Side impact: push tuk-tuk completely outside vehicle's visual width
+            this.playerX = Phaser.Math.Clamp(x + pushDir * solidHalfW, minX, maxX);
             this.playerTargetX = this.playerX;
           }
 
