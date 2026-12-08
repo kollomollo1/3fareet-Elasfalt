@@ -952,7 +952,8 @@ class GameScene extends Phaser.Scene {
         { type: 'front_tuktuk_yellow', desiredW: 102, originY: 0.91 },
         { type: 'front_car_black', desiredW: 120, originY: 0.90 },
         { type: 'front_car_red', desiredW: 120, originY: 0.90 },
-        { type: 'front_pickup_white', desiredW: 122, originY: 0.89 }
+        { type: 'front_pickup_white', desiredW: 122, originY: 0.89 },
+        { type: 'front_taxi_white', desiredW: 120, originY: 0.90 }
       ];
       this._oncomingSpecs = candidates.filter((c) => this.textures.exists(c.type));
     }

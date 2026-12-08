@@ -75,6 +75,7 @@ class BootScene extends Phaser.Scene {
     this.load.image('front_car_black', 'assets/images/front_car_black.png');
     this.load.image('front_car_red', 'assets/images/front_car_red.png');
     this.load.image('front_pickup_white', 'assets/images/front_pickup_white.png');
+    this.load.image('front_taxi_white', 'assets/images/front_taxi_white.png');
 
     // Sidewalk shops, kiosks & Egyptian villagers
     this.load.image('kiosk_snacks', 'assets/images/kiosk_snacks.png');
