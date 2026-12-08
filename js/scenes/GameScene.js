@@ -635,7 +635,7 @@ class GameScene extends Phaser.Scene {
       0,
       1
     );
-    const isHighSpeedCrash = speedRatio >= 0.65;
+    const isHighSpeedCrash = speedRatio >= 0.18;
 
     const py = this.zToY(this.cfg.PLAYER_Z);
     if (isHighSpeedCrash) {
@@ -1363,7 +1363,7 @@ class GameScene extends Phaser.Scene {
             0,
             1
           );
-          if (speedRatio >= 0.35) {
+          if (speedRatio >= 0.18) {
             this._triggerGameOver(v.type, x);
             return;
           }
