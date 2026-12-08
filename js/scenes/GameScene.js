@@ -238,6 +238,23 @@ class GameScene extends Phaser.Scene {
       g.closePath();
       g.fillPath();
 
+      // Dashed yellow divider between oncoming lane (0) and same-direction lanes (1, 2)
+      if (!isBlack) {
+        const divFactor = -0.32;
+        const divW0 = Math.max(1.5, 4.5 * this.scaleAtY(y0));
+        const divW1 = Math.max(1.5, 4.5 * this.scaleAtY(y1));
+        const dx0 = this.centerX + hw0 * divFactor;
+        const dx1 = this.centerX + hw1 * divFactor;
+        g.fillStyle(0xf5c842, 0.72);
+        g.beginPath();
+        g.moveTo(dx0 - divW0 * 0.5, y0);
+        g.lineTo(dx0 + divW0 * 0.5, y0);
+        g.lineTo(dx1 + divW1 * 0.5, y1);
+        g.lineTo(dx1 - divW1 * 0.5, y1);
+        g.closePath();
+        g.fillPath();
+      }
+
       // Alternating black and white painted roadside curbs
       const curbColor = isBlack ? 0x1b1b1d : 0xf3f1eb;
       g.fillStyle(curbColor, 0.96);
@@ -337,15 +354,20 @@ class GameScene extends Phaser.Scene {
     for (let i = 0; i < 18; i++) {
       const shadow = this.add.ellipse(0, 0, 108, 36, 0x120c06, 0.42).setVisible(false).setDepth(28);
       const sprite = this.add.image(0, 0, 'taxi_white').setOrigin(0.5, 0.88).setVisible(false).setDepth(29);
+      const headlightL = this.add.ellipse(0, 0, 16, 10, 0xfff6b3, 0.85).setVisible(false).setDepth(30);
+      const headlightR = this.add.ellipse(0, 0, 16, 10, 0xfff6b3, 0.85).setVisible(false).setDepth(30);
       this.trafficPool.push({
         active: false,
+        oncoming: false,
         type: 'taxi_white',
         z: 0,
         lane: 1,
         driveFactor: 0.46,
         baseScale: 0.46,
         sprite,
-        shadow
+        shadow,
+        headlightL,
+        headlightR
       });
     }
     this.vehicleBag = [];
@@ -515,8 +537,11 @@ class GameScene extends Phaser.Scene {
     }
     for (const v of this.trafficPool) {
       v.active = false;
+      v.oncoming = false;
       v.sprite.setVisible(false);
       v.shadow.setVisible(false);
+      v.headlightL.setVisible(false);
+      v.headlightR.setVisible(false);
     }
     for (const s of this.sceneryPool) {
       s.active = false;
@@ -948,11 +973,14 @@ class GameScene extends Phaser.Scene {
     if (!slot) return false;
 
     const spec = this._drawNextVehicleSpec();
-    const relFactor = 1.0 - spec.driveFactor;
+    const oncomingDriveFactor = -(0.25 + Math.random() * 0.15);
 
     const lanes = [0, 1, 2];
     Phaser.Utils.Array.Shuffle(lanes);
-    const chosenLane = lanes.find((ln) => this._canSafelySpawn(ln, spawnZ, relFactor));
+    const chosenLane = lanes.find((ln) => {
+      const df = ln === 0 ? oncomingDriveFactor : spec.driveFactor;
+      return this._canSafelySpawn(ln, spawnZ, 1.0 - df);
+    });
     if (chosenLane === undefined) {
       // Return unused spec to a random position in the bag so every vehicle still appears
       const insertAt = Math.floor(Math.random() * (this.vehicleBag.length + 1));
@@ -960,18 +988,22 @@ class GameScene extends Phaser.Scene {
       return false;
     }
 
+    const isOncoming = chosenLane === 0;
     this.lastVehicleType = spec.type;
     slot.active = true;
     slot.bumped = false;
+    slot.oncoming = isOncoming;
     slot.type = spec.type;
     slot.lane = chosenLane;
     slot.z = spawnZ;
-    slot.driveFactor = spec.driveFactor;
+    slot.driveFactor = isOncoming ? oncomingDriveFactor : spec.driveFactor;
     slot.sprite.setTexture(spec.type);
     slot.sprite.setOrigin(0.5, spec.originY || 0.89);
     slot.baseScale = spec.desiredW / Math.max(1, slot.sprite.width);
     slot.sprite.setVisible(true);
     slot.shadow.setVisible(true);
+    slot.headlightL.setVisible(isOncoming);
+    slot.headlightR.setVisible(isOncoming);
     return true;
   }
 
@@ -1287,6 +1319,14 @@ class GameScene extends Phaser.Scene {
     v.shadow.setPosition(x, y + 7 * persp);
     v.shadow.setSize(v.sprite.displayWidth * 0.88, 26 * persp);
     v.shadow.setDepth(29 + v.z * 52);
+
+    if (v.oncoming) {
+      const hlOffsetX = v.sprite.displayWidth * 0.28;
+      const hlY = y - v.sprite.displayHeight * 0.16;
+      const hlDepth = 31 + v.z * 52;
+      v.headlightL.setPosition(x - hlOffsetX, hlY).setSize(18 * persp, 11 * persp).setDepth(hlDepth);
+      v.headlightR.setPosition(x + hlOffsetX, hlY).setSize(18 * persp, 11 * persp).setDepth(hlDepth);
+    }
     return { x, y };
   }
 
@@ -1301,8 +1341,11 @@ class GameScene extends Phaser.Scene {
       v.z += relSpeed * dt;
       if (v.z > 1.22) {
         v.active = false;
+        v.oncoming = false;
         v.sprite.setVisible(false);
         v.shadow.setVisible(false);
+        v.headlightL.setVisible(false);
+        v.headlightR.setVisible(false);
         continue;
       }
 
