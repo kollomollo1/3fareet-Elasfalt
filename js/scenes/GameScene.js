@@ -488,6 +488,7 @@ class GameScene extends Phaser.Scene {
     this.playerX = this.laneXAtY(1, py);
     this.playerTargetX = this.playerX;
     this.playerTilt = 0;
+    this.steerHoldTime = 0;
     this.pointerHoldDir = 0;
     this.activePointerId = null;
     this.bumpCooldown = 0;
@@ -1115,18 +1116,31 @@ class GameScene extends Phaser.Scene {
           : 0;
     const moveDir = keyDir !== 0 ? keyDir : this.pointerHoldDir;
 
+    const prevX = this.playerX;
     if (moveDir !== 0) {
       const steerSpeed = 460;
       this.playerX = Phaser.Math.Clamp(this.playerX + moveDir * steerSpeed * dt, minX, maxX);
     }
     this.playerTargetX = this.playerX;
+    const actualDx = this.playerX - prevX;
+    const isActuallyTurning = Math.abs(actualDx) > 0.1;
+
+    if (isActuallyTurning) {
+      this.steerHoldTime = Math.min(0.45, this.steerHoldTime + dt);
+    } else {
+      this.steerHoldTime = Math.max(0, this.steerHoldTime - dt * 2.5);
+    }
 
     // Keep currentLane synced to nearest lane
     const normX = (this.playerX - this.centerX) / Math.max(1, roadHW);
     this.currentLane = normX < -0.32 ? 0 : normX > 0.32 ? 2 : 1;
 
-    const targetTilt = moveDir * 0.14;
-    this.playerTilt += (targetTilt - this.playerTilt) * (1 - Math.exp(-16 * dt));
+    // Natural progressive lean: gentle on short taps, deeper & smooth on sustained turns
+    const leanProgress = Phaser.Math.Clamp(this.steerHoldTime / 0.35, 0, 1);
+    const easedLean = 1 - Math.pow(1 - leanProgress, 2);
+    const targetTilt = isActuallyTurning ? Math.sign(actualDx) * (0.10 + 0.13 * easedLean) : 0;
+    const tiltRate = isActuallyTurning ? 10 : 13;
+    this.playerTilt += (targetTilt - this.playerTilt) * (1 - Math.exp(-tiltRate * dt));
 
     const gentleSuspension = Math.sin(tSec * 7.5) * 1.1;
     this.player.setPosition(this.playerX, py + gentleSuspension);
@@ -1135,7 +1149,7 @@ class GameScene extends Phaser.Scene {
       this.bumpCooldown = Math.max(0, this.bumpCooldown - dt);
       this.player.setAlpha(this.bumpCooldown > 0 && Math.sin(tSec * 28) > 0 ? 0.65 : 1);
     }
-    this.playerShadow.setPosition(this.playerX, py + 14);
+    this.playerShadow.setPosition(this.playerX + this.playerTilt * 14, py + 14);
 
     this.exhaustTimer -= dt;
     if (this.exhaustTimer <= 0) {
