@@ -489,6 +489,8 @@ class GameScene extends Phaser.Scene {
     this.playerTargetX = this.playerX;
     this.playerTilt = 0;
     this.steerHoldTime = 0;
+    this.recoilVx = 0;
+    this.bumpSlowFactor = 1.0;
     this.pointerHoldDir = 0;
     this.activePointerId = null;
     this.bumpCooldown = 0;
@@ -1096,11 +1098,17 @@ class GameScene extends Phaser.Scene {
     }
 
     this.elapsedSec += dt;
-    this.speed = Math.min(this.cfg.MAX_SPEED, this.cfg.START_SPEED + this.elapsedSec * this.cfg.SPEED_RAMP_PER_SEC);
+    const targetSpeed = Math.min(this.cfg.MAX_SPEED, this.cfg.START_SPEED + this.elapsedSec * this.cfg.SPEED_RAMP_PER_SEC);
+    this.bumpSlowFactor += (1.0 - this.bumpSlowFactor) * (1 - Math.exp(-1.6 * dt));
+    this.speed = targetSpeed * this.bumpSlowFactor;
     this.distanceMeters += this.speed * dt * 42;
     this.score += this.speed * dt * 32;
 
-    const speedRatio = (this.speed - this.cfg.START_SPEED) / (this.cfg.MAX_SPEED - this.cfg.START_SPEED);
+    const speedRatio = Phaser.Math.Clamp(
+      (this.speed - this.cfg.START_SPEED) / (this.cfg.MAX_SPEED - this.cfg.START_SPEED),
+      0,
+      1
+    );
     window.EgyptAudio.updateEngineSpeed(speedRatio);
 
     const py = this.zToY(this.cfg.PLAYER_Z);
@@ -1119,11 +1127,21 @@ class GameScene extends Phaser.Scene {
     const prevX = this.playerX;
     if (moveDir !== 0) {
       const steerSpeed = 460;
-      this.playerX = Phaser.Math.Clamp(this.playerX + moveDir * steerSpeed * dt, minX, maxX);
+      this.playerX += moveDir * steerSpeed * dt;
+    }
+    if (Math.abs(this.recoilVx) > 1) {
+      this.playerX += this.recoilVx * dt;
+      this.recoilVx *= Math.exp(-8.5 * dt);
+    } else {
+      this.recoilVx = 0;
+    }
+    this.playerX = Phaser.Math.Clamp(this.playerX, minX, maxX);
+    if (this.playerX <= minX || this.playerX >= maxX) {
+      this.recoilVx = 0;
     }
     this.playerTargetX = this.playerX;
     const actualDx = this.playerX - prevX;
-    const isActuallyTurning = Math.abs(actualDx) > 0.1;
+    const isActuallyTurning = moveDir !== 0 && Math.abs(actualDx) > 0.1;
 
     if (isActuallyTurning) {
       this.steerHoldTime = Math.min(0.45, this.steerHoldTime + dt);
@@ -1288,17 +1306,24 @@ class GameScene extends Phaser.Scene {
             this._triggerGameOver(v.type, x);
             return;
           }
-          // Low or medium speed: non-lethal bump, no flip, keep playing
+          // Low or medium speed: recoil away from hit, slow down, then recover and keep driving
           v.bumped = true;
           if (this.bumpCooldown <= 0) {
             this.bumpCooldown = 0.75;
+            this.bumpSlowFactor = 0.42;
             window.EgyptAudio.playCrash();
-            this.cameras.main.shake(140, 0.006);
+            this.cameras.main.shake(150, 0.007);
             const py = this.zToY(pz);
-            this._spawnBurst(this.playerX, py - 10, 8, 0xf2b738, 95);
-            this._spawnBurst(this.playerX, py - 10, 6, 0x8f7a62, 75);
-            const nudgeDir = this.playerX >= x ? 1 : -1;
-            this.playerTilt = nudgeDir * 0.22;
+            this._spawnBurst(this.playerX, py - 10, 10, 0xf2b738, 105);
+            this._spawnBurst(this.playerX, py - 10, 7, 0x8f7a62, 85);
+            let recoilDir = 1;
+            if (Math.abs(this.playerX - x) > 8) {
+              recoilDir = this.playerX >= x ? 1 : -1;
+            } else {
+              recoilDir = this.playerX >= this.centerX ? -1 : 1;
+            }
+            this.recoilVx = recoilDir * 360;
+            this.playerTilt = recoilDir * 0.24;
           }
         }
       }
