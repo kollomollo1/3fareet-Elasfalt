@@ -490,6 +490,7 @@ class GameScene extends Phaser.Scene {
     this.playerTilt = 0;
     this.steerHoldTime = 0;
     this.recoilVx = 0;
+    this.recoilLockTimer = 0;
     this.bumpSlowFactor = 1.0;
     this.pointerHoldDir = 0;
     this.activePointerId = null;
@@ -1125,7 +1126,10 @@ class GameScene extends Phaser.Scene {
     const moveDir = keyDir !== 0 ? keyDir : this.pointerHoldDir;
 
     const prevX = this.playerX;
-    if (moveDir !== 0) {
+    if (this.recoilLockTimer > 0) {
+      this.recoilLockTimer = Math.max(0, this.recoilLockTimer - dt);
+    }
+    if (moveDir !== 0 && (this.recoilLockTimer <= 0 || Math.sign(moveDir) === Math.sign(this.recoilVx))) {
       const steerSpeed = 460;
       this.playerX += moveDir * steerSpeed * dt;
     }
@@ -1198,6 +1202,11 @@ class GameScene extends Phaser.Scene {
     }
 
     this._updateTraffic(dt);
+    if (this.state === 'playing') {
+      this.player.x = this.playerX;
+      this.player.setRotation(this.playerTilt);
+      this.playerShadow.x = this.playerX + this.playerTilt * 14;
+    }
     this._updateCoins(dt, tSec);
     this._updateFx(dt);
 
@@ -1263,9 +1272,25 @@ class GameScene extends Phaser.Scene {
     }
   }
 
+  _positionTrafficVehicle(v) {
+    const y = this.zToY(v.z);
+    const x = this.laneXAtY(v.lane, y);
+    const persp = this.scaleAtY(y);
+    const sc = persp * v.baseScale;
+
+    v.sprite.setPosition(x, y);
+    v.sprite.setScale(sc);
+    v.sprite.setDepth(30 + v.z * 52);
+
+    v.shadow.setPosition(x, y + 7 * persp);
+    v.shadow.setSize(v.sprite.displayWidth * 0.88, 26 * persp);
+    v.shadow.setDepth(29 + v.z * 52);
+    return { x, y };
+  }
+
   _updateTraffic(dt) {
     const pz = this.cfg.PLAYER_Z;
-    const zWin = 0.056;
+    const zWin = 0.072;
 
     for (const v of this.trafficPool) {
       if (!v.active) continue;
@@ -1279,23 +1304,12 @@ class GameScene extends Phaser.Scene {
         continue;
       }
 
-      const y = this.zToY(v.z);
-      const x = this.laneXAtY(v.lane, y);
-      const persp = this.scaleAtY(y);
-      const sc = persp * v.baseScale;
-
-      v.sprite.setPosition(x, y);
-      v.sprite.setScale(sc);
-      v.sprite.setDepth(30 + v.z * 52);
-
-      v.shadow.setPosition(x, y + 7 * persp);
-      v.shadow.setSize(v.sprite.displayWidth * 0.88, 26 * persp);
-      v.shadow.setDepth(29 + v.z * 52);
+      const { x, y } = this._positionTrafficVehicle(v);
 
       if (Math.abs(v.z - pz) < zWin) {
         const roadHW = this.roadHalfWidthAtY(y);
         const laneDist = Math.abs(this.playerX - x);
-        const hitHalfW = roadHW * 0.26;
+        const hitHalfW = roadHW * 0.27;
         if (laneDist < hitHalfW) {
           const speedRatio = Phaser.Math.Clamp(
             (this.speed - this.cfg.START_SPEED) / (this.cfg.MAX_SPEED - this.cfg.START_SPEED),
@@ -1307,7 +1321,7 @@ class GameScene extends Phaser.Scene {
             return;
           }
 
-          // Low or medium speed: prevent clipping through the vehicle
+          // Low or medium speed: solid separation + recoil reaction, never clip through
           const py = this.zToY(pz);
           const minX = this.centerX - roadHW * 0.68;
           const maxX = this.centerX + roadHW * 0.68;
@@ -1319,11 +1333,12 @@ class GameScene extends Phaser.Scene {
           if (pushDir < 0 && x - hitHalfW < minX) pushDir = 1;
           else if (pushDir > 0 && x + hitHalfW > maxX) pushDir = -1;
 
-          if (v.z <= pz) {
-            // Vehicle is ahead of the tuk-tuk: keep it in front so it doesn't pass through
-            v.z = Math.min(v.z, pz - zWin - 0.012);
+          if (v.z <= pz - 0.025) {
+            // Rear-end impact: keep vehicle ahead of tuk-tuk and update its sprite immediately
+            v.z = pz - zWin - 0.015;
+            this._positionTrafficVehicle(v);
           } else {
-            // Side-by-side: push tuk-tuk outside the vehicle's width
+            // Side impact: push tuk-tuk outside vehicle's width immediately
             this.playerX = Phaser.Math.Clamp(x + pushDir * hitHalfW, minX, maxX);
             this.playerTargetX = this.playerX;
           }
@@ -1331,12 +1346,13 @@ class GameScene extends Phaser.Scene {
           if (!v.bumped && this.bumpCooldown <= 0) {
             v.bumped = true;
             this.bumpCooldown = 0.75;
-            this.bumpSlowFactor = 0.42;
+            this.bumpSlowFactor = 0.35;
+            this.recoilLockTimer = 0.22;
             window.EgyptAudio.playCrash();
             this.cameras.main.shake(150, 0.007);
             this._spawnBurst(this.playerX, py - 10, 10, 0xf2b738, 105);
             this._spawnBurst(this.playerX, py - 10, 7, 0x8f7a62, 85);
-            this.recoilVx = pushDir * 360;
+            this.recoilVx = pushDir * 480;
             this.playerTilt = pushDir * 0.24;
           }
         }
