@@ -238,6 +238,20 @@ class GameScene extends Phaser.Scene {
       g.closePath();
       g.fillPath();
 
+      // Dashed center divider splitting the road into two equal halves
+      if (!isBlack) {
+        const divW0 = Math.max(2, 5 * this.scaleAtY(y0));
+        const divW1 = Math.max(2, 5 * this.scaleAtY(y1));
+        g.fillStyle(0xf5c842, 0.82);
+        g.beginPath();
+        g.moveTo(this.centerX - divW0 * 0.5, y0);
+        g.lineTo(this.centerX + divW0 * 0.5, y0);
+        g.lineTo(this.centerX + divW1 * 0.5, y1);
+        g.lineTo(this.centerX - divW1 * 0.5, y1);
+        g.closePath();
+        g.fillPath();
+      }
+
       // Alternating black and white painted roadside curbs
       const curbColor = isBlack ? 0x1b1b1d : 0xf3f1eb;
       g.fillStyle(curbColor, 0.96);
@@ -373,22 +387,22 @@ class GameScene extends Phaser.Scene {
    * PLAYER TUK-TUK
    * ========================================================= */
   _applyPlayerScale() {
-    // Scaled +10% above road tuk-tuk baseline (141 -> 155)
-    const desiredH = 155;
+    // Scaled to fit 4-lane two-way road cleanly
+    const desiredH = 136;
     this.playerBaseScale = desiredH / Math.max(1, this.player.height);
     this.player.setScale(this.playerBaseScale);
   }
 
   _createPlayer() {
     const startY = this.zToY(this.cfg.PLAYER_Z);
-    const startX = this.laneXAtY(1, startY);
+    const startX = this.laneXAtY(2, startY);
     const initialSkin = (window.EgyptUI && window.EgyptUI.getSelectedSkin()) || 'player_tuktuk_1';
 
-    this.playerShadow = this.add.ellipse(startX, startY + 14, 97, 33, 0x110b06, 0.46).setDepth(78);
+    this.playerShadow = this.add.ellipse(startX, startY + 14, 86, 30, 0x110b06, 0.46).setDepth(78);
     this.player = this.add.image(startX, startY, initialSkin).setOrigin(0.5, 0.78).setDepth(80);
     this._applyPlayerScale();
 
-    this.currentLane = 1;
+    this.currentLane = 2;
     this.playerX = startX;
     this.playerTargetX = startX;
     this.playerTilt = 0;
@@ -454,8 +468,8 @@ class GameScene extends Phaser.Scene {
     if (this.state !== 'playing') return;
     const py = this.zToY(this.cfg.PLAYER_Z);
     const roadHW = this.roadHalfWidthAtY(py);
-    const minX = this.centerX - roadHW * 0.68;
-    const maxX = this.centerX + roadHW * 0.68;
+    const minX = this.centerX - roadHW * 0.76;
+    const maxX = this.centerX + roadHW * 0.76;
     const step = (maxX - minX) * 0.45;
     this.playerX = Phaser.Math.Clamp(this.playerX + dir * step, minX, maxX);
     this.playerTargetX = this.playerX;
@@ -483,9 +497,9 @@ class GameScene extends Phaser.Scene {
     this.exhaustTimer = 0;
     this.hudSyncTimer = 0;
 
-    this.currentLane = 1;
+    this.currentLane = 2;
     const py = this.zToY(this.cfg.PLAYER_Z);
-    this.playerX = this.laneXAtY(1, py);
+    this.playerX = this.laneXAtY(2, py);
     this.playerTargetX = this.playerX;
     this.playerTilt = 0;
     this.steerHoldTime = 0;
@@ -864,9 +878,7 @@ class GameScene extends Phaser.Scene {
 
     for (let t = 0; t <= maxTime; t += step) {
       const zNew = spawnZ + vNew * t;
-      let lane0Blocked = candidateLane === 0;
-      let lane1Blocked = candidateLane === 1;
-      let lane2Blocked = candidateLane === 2;
+      const blocked = [candidateLane === 0, candidateLane === 1, candidateLane === 2, candidateLane === 3];
 
       for (const h of hazards) {
         const zh = h.z + this.speed * h.factor * t;
@@ -877,15 +889,13 @@ class GameScene extends Phaser.Scene {
         if (h.lane === candidateLane && dz < 0.34) {
           return false;
         }
-        // Guarantee a generous escape window (0.42 z-units) so 2-lane swerves are always possible
-        if (dz < 0.42) {
-          if (h.lane === 0) lane0Blocked = true;
-          else if (h.lane === 1) lane1Blocked = true;
-          else if (h.lane === 2) lane2Blocked = true;
+        // Guarantee a generous escape window (0.42 z-units) across the 4 lanes
+        if (dz < 0.42 && h.lane >= 0 && h.lane <= 3) {
+          blocked[h.lane] = true;
         }
       }
 
-      if (lane0Blocked && lane1Blocked && lane2Blocked) {
+      if (blocked[0] && blocked[1] && blocked[2] && blocked[3]) {
         return false;
       }
     }
@@ -944,17 +954,18 @@ class GameScene extends Phaser.Scene {
     return this.vehicleBag.pop();
   }
 
-  _trySpawnSingleVehicle(spawnZ = -0.09, allowUpward = true) {
+  _trySpawnSingleVehicle(forcedSide = null) {
     const slot = this.trafficPool.find((v) => !v.active);
     if (!slot) return false;
 
     const spec = this._drawNextVehicleSpec();
-    const goUp = allowUpward && spawnZ <= 0 && Math.random() < 0.30;
-    const actualSpawnZ = goUp ? 1.14 : spawnZ;
+    // Left half (lanes 0, 1) goes DOWN; Right half (lanes 2, 3) goes UP
+    const goUp = forcedSide !== null ? forcedSide === 'right' : Math.random() < 0.46;
+    const actualSpawnZ = goUp ? 1.14 : -0.09 - Math.random() * 0.05;
     const actualDriveFactor = goUp ? 1.24 + Math.random() * 0.14 : spec.driveFactor;
     const relFactor = 1.0 - actualDriveFactor;
 
-    const lanes = [0, 1, 2];
+    const lanes = goUp ? [2, 3] : [0, 1];
     Phaser.Utils.Array.Shuffle(lanes);
     const chosenLane = lanes.find((ln) => {
       // Never spawn an upward overtaking vehicle directly behind the player's current lane
@@ -977,22 +988,22 @@ class GameScene extends Phaser.Scene {
     slot.driveFactor = actualDriveFactor;
     slot.sprite.setTexture(spec.type);
     slot.sprite.setOrigin(0.5, spec.originY || 0.89);
-    slot.baseScale = spec.desiredW / Math.max(1, slot.sprite.width);
+    slot.baseScale = (spec.desiredW * 0.84) / Math.max(1, slot.sprite.width);
     slot.sprite.setVisible(true);
     slot.shadow.setVisible(true);
     return true;
   }
 
   _spawnTrafficVehicle(speedRatio = 0) {
-    const spawnedFirst = this._trySpawnSingleVehicle(-0.09, true);
+    const firstRight = Math.random() < 0.46;
+    const spawnedFirst = this._trySpawnSingleVehicle(firstRight ? 'right' : 'left');
     if (!spawnedFirst) return;
 
     // Frequently spawn a second vehicle in another lane to create a 2-car squeeze
-    // that forces quick swerving while _canSafelySpawn still guarantees 1 open lane.
-    const pairChance = 0.45 + Phaser.Math.Clamp(speedRatio, 0, 1) * 0.25;
+    // that forces quick swerving while _canSafelySpawn still guarantees an open lane.
+    const pairChance = 0.48 + Phaser.Math.Clamp(speedRatio, 0, 1) * 0.24;
     if (Math.random() < pairChance) {
-      const staggerZ = -0.09 - (0.02 + Math.random() * 0.06);
-      this._trySpawnSingleVehicle(staggerZ, false);
+      this._trySpawnSingleVehicle(Math.random() < 0.45 ? 'right' : 'left');
     }
   }
 
@@ -1033,7 +1044,7 @@ class GameScene extends Phaser.Scene {
 
   _spawnCoinPattern() {
     // Prefer placing coins in a lane that is clear near the top
-    const freeLanes = [0, 1, 2].filter((ln) => {
+    const freeLanes = [0, 1, 2, 3].filter((ln) => {
       for (const v of this.trafficPool) if (v.active && v.lane === ln && v.z < 0.30) return false;
       return true;
     });
@@ -1124,8 +1135,8 @@ class GameScene extends Phaser.Scene {
 
     const py = this.zToY(this.cfg.PLAYER_Z);
     const roadHW = this.roadHalfWidthAtY(py);
-    const minX = this.centerX - roadHW * 0.68;
-    const maxX = this.centerX + roadHW * 0.68;
+    const minX = this.centerX - roadHW * 0.76;
+    const maxX = this.centerX + roadHW * 0.76;
 
     const keyDir =
       (this.cursors && this.cursors.left.isDown) || (this.keyA && this.keyA.isDown)
@@ -1163,9 +1174,9 @@ class GameScene extends Phaser.Scene {
       this.steerHoldTime = Math.max(0, this.steerHoldTime - dt * 2.5);
     }
 
-    // Keep currentLane synced to nearest lane
+    // Keep currentLane synced to nearest lane (0..3)
     const normX = (this.playerX - this.centerX) / Math.max(1, roadHW);
-    this.currentLane = normX < -0.32 ? 0 : normX > 0.32 ? 2 : 1;
+    this.currentLane = normX < -0.48 ? 0 : normX < 0 ? 1 : normX < 0.48 ? 2 : 3;
 
     // Natural progressive lean: gentle on short taps, deeper & smooth on sustained turns
     const leanProgress = Phaser.Math.Clamp(this.steerHoldTime / 0.35, 0, 1);
@@ -1335,8 +1346,8 @@ class GameScene extends Phaser.Scene {
 
           // Low speed only: solid separation + recoil reaction, never clip through
           const py = this.zToY(pz);
-          const minX = this.centerX - roadHW * 0.68;
-          const maxX = this.centerX + roadHW * 0.68;
+          const minX = this.centerX - roadHW * 0.76;
+          const maxX = this.centerX + roadHW * 0.76;
           let pushDir = this.playerX >= x ? 1 : -1;
           if (Math.abs(this.playerX - x) <= 8) {
             pushDir = x >= this.centerX ? -1 : 1;

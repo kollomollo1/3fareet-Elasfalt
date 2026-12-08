@@ -38,13 +38,13 @@
     ROAD_TOP_Y: -24,
     ROAD_BOTTOM_Y: 1080,
     // Road width occupies ~72% at the bottom and converges cleanly toward the top
-    ROAD_TOP_HALF_W: 116,
-    ROAD_BOTTOM_HALF_W: 196,
+    ROAD_TOP_HALF_W: 128,
+    ROAD_BOTTOM_HALF_W: 215,
     CURB_TOP_W: 10,
     CURB_BOTTOM_W: 22,
 
-    // Lane offsets in normalized road space (-1 .. +1)
-    LANE_FACTORS: [-0.64, 0, 0.64],
+    // 4 lanes divided into two equal halves: left half (0,1) down, right half (2,3) up
+    LANE_FACTORS: [-0.72, -0.25, 0.25, 0.72],
 
     // Comfortable, eye-friendly scrolling speeds (z units/sec from 0 -> 1)
     START_SPEED: 0.34,
