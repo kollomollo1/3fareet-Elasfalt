@@ -71,23 +71,16 @@ class GameScene extends Phaser.Scene {
     return Math.max(0.38, 0.46 + 0.64 * t);
   }
 
-  roadCenterXAtY(y) {
-    const t = this.yToT(y);
-    const topCX = this.cfg.ROAD_TOP_CENTER_X ?? this.centerX;
-    const botCX = this.cfg.ROAD_BOTTOM_CENTER_X ?? this.centerX;
-    return topCX + (botCX - topCX) * t;
-  }
-
   laneXAtY(laneIdx, y) {
     const halfW = this.roadHalfWidthAtY(y);
-    return this.roadCenterXAtY(y) + halfW * this.cfg.LANE_FACTORS[laneIdx];
+    return this.centerX + halfW * this.cfg.LANE_FACTORS[laneIdx];
   }
 
   /* =========================================================
    * RURAL VILLAGE STREET & DIRT EARTH LAYERS
    * ========================================================= */
   _createStreetLayers() {
-    const texKey = 'street_base_baked_village_mega';
+    const texKey = 'street_base_baked_village';
     if (!this.textures.exists(texKey)) {
       const canvasTex = this.textures.createCanvas(texKey, this.W, this.H);
       const ctx = canvasTex.getContext();
@@ -111,15 +104,13 @@ class GameScene extends Phaser.Scene {
       const botY = this.cfg.ROAD_BOTTOM_Y;
       const topHW = this.cfg.ROAD_TOP_HALF_W;
       const botHW = this.cfg.ROAD_BOTTOM_HALF_W;
-      const topCX = this.cfg.ROAD_TOP_CENTER_X ?? this.centerX;
-      const botCX = this.cfg.ROAD_BOTTOM_CENTER_X ?? this.centerX;
 
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(topCX - topHW - 14, topY);
-      ctx.lineTo(topCX + topHW + 14, topY);
-      ctx.lineTo(botCX + botHW + 28, botY);
-      ctx.lineTo(botCX - botHW - 28, botY);
+      ctx.moveTo(this.centerX - topHW - 14, topY);
+      ctx.lineTo(this.centerX + topHW + 14, topY);
+      ctx.lineTo(this.centerX + botHW + 28, botY);
+      ctx.lineTo(this.centerX - botHW - 28, botY);
       ctx.closePath();
       ctx.fillStyle = 'rgba(176, 144, 102, 0.55)';
       ctx.fill();
@@ -127,10 +118,10 @@ class GameScene extends Phaser.Scene {
 
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(topCX - topHW, topY);
-      ctx.lineTo(topCX + topHW, topY);
-      ctx.lineTo(botCX + botHW, botY);
-      ctx.lineTo(botCX - botHW, botY);
+      ctx.moveTo(this.centerX - topHW, topY);
+      ctx.lineTo(this.centerX + topHW, topY);
+      ctx.lineTo(this.centerX + botHW, botY);
+      ctx.lineTo(this.centerX - botHW, botY);
       ctx.closePath();
       ctx.clip();
 
@@ -144,7 +135,7 @@ class GameScene extends Phaser.Scene {
         ctx.fillRect(0, 0, this.W, this.H);
       }
 
-      const dustGrad = ctx.createLinearGradient(botCX - botHW, 0, botCX + botHW, 0);
+      const dustGrad = ctx.createLinearGradient(this.centerX - botHW, 0, this.centerX + botHW, 0);
       dustGrad.addColorStop(0, 'rgba(182, 149, 106, 0.72)');
       dustGrad.addColorStop(0.09, 'rgba(165, 134, 96, 0.22)');
       dustGrad.addColorStop(0.22, 'rgba(40, 32, 24, 0.06)');
@@ -160,8 +151,8 @@ class GameScene extends Phaser.Scene {
       ctx.lineWidth = 14;
       for (const lf of this.cfg.LANE_FACTORS) {
         ctx.beginPath();
-        ctx.moveTo(topCX + topHW * lf, topY);
-        ctx.lineTo(botCX + botHW * lf, botY);
+        ctx.moveTo(this.centerX + topHW * lf, topY);
+        ctx.lineTo(this.centerX + botHW * lf, botY);
         ctx.stroke();
       }
       ctx.restore();
@@ -198,35 +189,33 @@ class GameScene extends Phaser.Scene {
       const hw1 = this.roadHalfWidthAtY(y1);
       const cw0 = this.curbWidthAtY(y0);
       const cw1 = this.curbWidthAtY(y1);
-      const cx0 = this.roadCenterXAtY(y0);
-      const cx1 = this.roadCenterXAtY(y1);
 
       const worldIdx = Math.floor(scrollPhase * numBlocks) - i;
       const isBlack = (((worldIdx % 2) + 2) % 2) === 0;
       if (isBlack) {
         g.fillStyle(0x2c251d, 0.04);
         g.beginPath();
-        g.moveTo(cx0 - hw0, y0);
-        g.lineTo(cx0 + hw0, y0);
-        g.lineTo(cx1 + hw1, y1);
-        g.lineTo(cx1 - hw1, y1);
+        g.moveTo(this.centerX - hw0, y0);
+        g.lineTo(this.centerX + hw0, y0);
+        g.lineTo(this.centerX + hw1, y1);
+        g.lineTo(this.centerX - hw1, y1);
         g.closePath();
         g.fillPath();
 
         g.fillStyle(0x7c5e3c, 0.055);
         g.beginPath();
         g.moveTo(0, y0);
-        g.lineTo(cx0 - hw0 - cw0 * 0.8, y0);
-        g.lineTo(cx1 - hw1 - cw1 * 0.8, y1);
+        g.lineTo(this.centerX - hw0 - cw0 * 0.8, y0);
+        g.lineTo(this.centerX - hw1 - cw1 * 0.8, y1);
         g.lineTo(0, y1);
         g.closePath();
         g.fillPath();
 
         g.beginPath();
-        g.moveTo(cx0 + hw0 + cw0 * 0.8, y0);
+        g.moveTo(this.centerX + hw0 + cw0 * 0.8, y0);
         g.lineTo(this.W, y0);
         g.lineTo(this.W, y1);
-        g.lineTo(cx1 + hw1 + cw1 * 0.8, y1);
+        g.lineTo(this.centerX + hw1 + cw1 * 0.8, y1);
         g.closePath();
         g.fillPath();
       }
@@ -234,18 +223,18 @@ class GameScene extends Phaser.Scene {
       // Subtle curb ground shadow outside the painted blocks
       g.fillStyle(0x24180c, 0.28);
       g.beginPath();
-      g.moveTo(cx0 - hw0 - cw0 * 1.05, y0);
-      g.lineTo(cx0 - hw0 - cw0 * 0.8, y0);
-      g.lineTo(cx1 - hw1 - cw1 * 0.8, y1);
-      g.lineTo(cx1 - hw1 - cw1 * 1.05, y1);
+      g.moveTo(this.centerX - hw0 - cw0 * 1.05, y0);
+      g.lineTo(this.centerX - hw0 - cw0 * 0.8, y0);
+      g.lineTo(this.centerX - hw1 - cw1 * 0.8, y1);
+      g.lineTo(this.centerX - hw1 - cw1 * 1.05, y1);
       g.closePath();
       g.fillPath();
 
       g.beginPath();
-      g.moveTo(cx0 + hw0 + cw0 * 0.8, y0);
-      g.lineTo(cx0 + hw0 + cw0 * 1.05, y0);
-      g.lineTo(cx1 + hw1 + cw1 * 1.05, y1);
-      g.lineTo(cx1 + hw1 + cw1 * 0.8, y1);
+      g.moveTo(this.centerX + hw0 + cw0 * 0.8, y0);
+      g.lineTo(this.centerX + hw0 + cw0 * 1.05, y0);
+      g.lineTo(this.centerX + hw1 + cw1 * 1.05, y1);
+      g.lineTo(this.centerX + hw1 + cw1 * 0.8, y1);
       g.closePath();
       g.fillPath();
 
@@ -255,37 +244,37 @@ class GameScene extends Phaser.Scene {
 
       // Left curb
       g.beginPath();
-      g.moveTo(cx0 - hw0 - cw0 * 0.85, y0);
-      g.lineTo(cx0 - hw0 + 2, y0);
-      g.lineTo(cx1 - hw1 + 3, y1);
-      g.lineTo(cx1 - hw1 - cw1 * 0.85, y1);
+      g.moveTo(this.centerX - hw0 - cw0 * 0.85, y0);
+      g.lineTo(this.centerX - hw0 + 2, y0);
+      g.lineTo(this.centerX - hw1 + 3, y1);
+      g.lineTo(this.centerX - hw1 - cw1 * 0.85, y1);
       g.closePath();
       g.fillPath();
 
       // Right curb
       g.beginPath();
-      g.moveTo(cx0 + hw0 - 2, y0);
-      g.lineTo(cx0 + hw0 + cw0 * 0.85, y0);
-      g.lineTo(cx1 + hw1 + cw1 * 0.85, y1);
-      g.lineTo(cx1 + hw1 - 3, y1);
+      g.moveTo(this.centerX + hw0 - 2, y0);
+      g.lineTo(this.centerX + hw0 + cw0 * 0.85, y0);
+      g.lineTo(this.centerX + hw1 + cw1 * 0.85, y1);
+      g.lineTo(this.centerX + hw1 - 3, y1);
       g.closePath();
       g.fillPath();
 
       // Inner curb face bevel for 3D depth along the asphalt edge
       g.fillStyle(isBlack ? 0x0d0d0f : 0xc9c4ba, 0.85);
       g.beginPath();
-      g.moveTo(cx0 - hw0 - 1, y0);
-      g.lineTo(cx0 - hw0 + 2, y0);
-      g.lineTo(cx1 - hw1 + 3, y1);
-      g.lineTo(cx1 - hw1 - 2, y1);
+      g.moveTo(this.centerX - hw0 - 1, y0);
+      g.lineTo(this.centerX - hw0 + 2, y0);
+      g.lineTo(this.centerX - hw1 + 3, y1);
+      g.lineTo(this.centerX - hw1 - 2, y1);
       g.closePath();
       g.fillPath();
 
       g.beginPath();
-      g.moveTo(cx0 + hw0 - 2, y0);
-      g.lineTo(cx0 + hw0 + 1, y0);
-      g.lineTo(cx1 + hw1 + 2, y1);
-      g.lineTo(cx1 + hw1 - 3, y1);
+      g.moveTo(this.centerX + hw0 - 2, y0);
+      g.lineTo(this.centerX + hw0 + 1, y0);
+      g.lineTo(this.centerX + hw1 + 2, y1);
+      g.lineTo(this.centerX + hw1 - 3, y1);
       g.closePath();
       g.fillPath();
     }
@@ -467,9 +456,8 @@ class GameScene extends Phaser.Scene {
     if (this.state !== 'playing') return;
     const py = this.zToY(this.cfg.PLAYER_Z);
     const roadHW = this.roadHalfWidthAtY(py);
-    const roadCX = this.roadCenterXAtY(py);
-    const minX = roadCX - roadHW * 0.76;
-    const maxX = roadCX + roadHW * 0.76;
+    const minX = this.centerX - roadHW * 0.76;
+    const maxX = this.centerX + roadHW * 0.76;
     const step = (maxX - minX) * 0.45;
     this.playerX = Phaser.Math.Clamp(this.playerX + dir * step, minX, maxX);
     this.playerTargetX = this.playerX;
@@ -618,7 +606,7 @@ class GameScene extends Phaser.Scene {
     this.state = 'crashing';
     window.EgyptAudio.stopEngine();
     window.EgyptAudio.playCrash();
-    const hitPan = typeof hitX === 'number' ? Phaser.Math.Clamp((hitX - this.roadCenterXAtY(this.zToY(this.cfg.PLAYER_Z))) / (this.W * 0.4), -0.85, 0.85) : 0;
+    const hitPan = typeof hitX === 'number' ? Phaser.Math.Clamp((hitX - this.centerX) / (this.W * 0.4), -0.85, 0.85) : 0;
     window.EgyptAudio.playVehicleHorn(this._hornCategoryForType(hitType), hitPan, 1.0);
 
     const speedRatio = Phaser.Math.Clamp(
@@ -650,7 +638,7 @@ class GameScene extends Phaser.Scene {
     if (typeof hitX === 'number' && Math.abs(this.playerX - hitX) > 6) {
       dir = this.playerX >= hitX ? 1 : -1;
     } else {
-      dir = this.playerX >= this.roadCenterXAtY(py) ? -1 : 1;
+      dir = this.playerX >= this.centerX ? -1 : 1;
     }
 
     this.crash = {
@@ -675,7 +663,7 @@ class GameScene extends Phaser.Scene {
     const finalScore = Math.floor(this.score);
     const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
 
-    const cleanType = hitType ? hitType.replace(/^(front_|oncoming_|right_|left_|mega_right_|mega_left_)/, '') : '';
+    const cleanType = hitType ? hitType.replace(/^(front_|oncoming_|right_|left_)/, '') : '';
     let reason = 'اصطدمت بعائق في الطريق';
     if (cleanType.startsWith('bus_')) reason = 'اصطدمت بأتوبيس في الاتجاه المعاكس!';
     else if (cleanType.startsWith('truck_')) reason = 'اصطدمت بعربية نقل في الطريق!';
@@ -910,22 +898,28 @@ class GameScene extends Phaser.Scene {
   _getTrafficSpecs() {
     if (!this._trafficSpecs) {
       this._trafficSpecs = [
-        // Mega Mod: 3/4 rear-left angled vehicles for the right half
-        { type: 'mega_right_car_toyota_red', driveFactor: 0.48, desiredW: 126, originY: 0.89 },
-        { type: 'mega_right_car_hyundai_purple', driveFactor: 0.49, desiredW: 126, originY: 0.89 },
-        { type: 'mega_right_car_nissan_teal', driveFactor: 0.48, desiredW: 126, originY: 0.89 },
-        { type: 'mega_right_taxi_chevy_white', driveFactor: 0.47, desiredW: 126, originY: 0.89 },
-        { type: 'mega_right_car_renault_orange', driveFactor: 0.47, desiredW: 126, originY: 0.89 },
-        { type: 'mega_right_car_mg_green', driveFactor: 0.48, desiredW: 126, originY: 0.89 },
-        { type: 'mega_right_car_skoda_blue', driveFactor: 0.49, desiredW: 126, originY: 0.89 },
-        { type: 'mega_right_car_bmw_silver', driveFactor: 0.50, desiredW: 126, originY: 0.89 },
-        { type: 'mega_right_car_mercedes_blue', driveFactor: 0.50, desiredW: 128, originY: 0.89 },
-        { type: 'mega_right_tricycle_red', driveFactor: 0.43, desiredW: 112, originY: 0.91 },
-        { type: 'mega_right_tricycle_blue', driveFactor: 0.42, desiredW: 112, originY: 0.91 },
-        { type: 'mega_right_moto_yellow', driveFactor: 0.53, desiredW: 66, originY: 0.93 },
-        { type: 'mega_right_moto_purple', driveFactor: 0.52, desiredW: 66, originY: 0.93 },
-        { type: 'mega_right_moto_green', driveFactor: 0.54, desiredW: 68, originY: 0.93 },
-        { type: 'mega_right_moto_blue', driveFactor: 0.54, desiredW: 68, originY: 0.93 }
+        // Sedans & Taxi
+        { type: 'right_car_corolla_grey', driveFactor: 0.48, desiredW: 120, originY: 0.89 },
+        { type: 'right_car_elantra_blue', driveFactor: 0.49, desiredW: 120, originY: 0.89 },
+        { type: 'right_car_sunny_silver', driveFactor: 0.48, desiredW: 118, originY: 0.89 },
+        { type: 'right_taxi_aveo_yellow', driveFactor: 0.47, desiredW: 120, originY: 0.89 },
+        { type: 'right_car_logan_red', driveFactor: 0.47, desiredW: 118, originY: 0.89 },
+
+        // SUVs
+        { type: 'right_car_sportage_white', driveFactor: 0.48, desiredW: 124, originY: 0.89 },
+        { type: 'right_car_jeep_black', driveFactor: 0.50, desiredW: 124, originY: 0.89 },
+        { type: 'right_car_mg_blue', driveFactor: 0.48, desiredW: 122, originY: 0.89 },
+        { type: 'right_car_chery_silver', driveFactor: 0.48, desiredW: 122, originY: 0.89 },
+        { type: 'right_car_skoda_green', driveFactor: 0.49, desiredW: 124, originY: 0.89 },
+
+        // Tuk-Tuk, Tricycle, Motos, Pickup & Van
+        { type: 'right_tuktuk_yellow', driveFactor: 0.45, desiredW: 102, originY: 0.91 },
+        { type: 'right_tricycle_red', driveFactor: 0.43, desiredW: 108, originY: 0.91 },
+        { type: 'right_moto_red', driveFactor: 0.53, desiredW: 58, originY: 0.93 },
+        { type: 'right_moto_grey', driveFactor: 0.52, desiredW: 58, originY: 0.93 },
+        { type: 'right_moto_white', driveFactor: 0.54, desiredW: 58, originY: 0.93 },
+        { type: 'right_pickup_chevy_white', driveFactor: 0.42, desiredW: 124, originY: 0.88 },
+        { type: 'right_van_suzuki_white', driveFactor: 0.43, desiredW: 114, originY: 0.89 }
       ];
     }
     return this._trafficSpecs;
@@ -948,21 +942,22 @@ class GameScene extends Phaser.Scene {
   _getOncomingSpecs() {
     if (!this._oncomingSpecs) {
       this._oncomingSpecs = [
-        // Mega Mod: 3/4 front-right angled vehicles for the left half
-        { type: 'mega_left_car_toyota_grey', desiredW: 124, originY: 0.90 },
-        { type: 'mega_left_car_hyundai_blue', desiredW: 124, originY: 0.90 },
-        { type: 'mega_left_car_nissan_silver', desiredW: 124, originY: 0.90 },
-        { type: 'mega_left_taxi_chevy_yellow', desiredW: 124, originY: 0.90 },
-        { type: 'mega_left_car_renault_red', desiredW: 124, originY: 0.90 },
-        { type: 'mega_left_car_mg_blue', desiredW: 124, originY: 0.90 },
-        { type: 'mega_left_car_skoda_green', desiredW: 124, originY: 0.90 },
-        { type: 'mega_left_car_bmw_white', desiredW: 124, originY: 0.90 },
-        { type: 'mega_left_car_mercedes_black', desiredW: 124, originY: 0.90 },
-        { type: 'mega_left_tricycle_red', desiredW: 112, originY: 0.91 },
-        { type: 'mega_left_tricycle_blue', desiredW: 112, originY: 0.91 },
-        { type: 'mega_left_moto_red', desiredW: 66, originY: 0.93 },
-        { type: 'mega_left_moto_white', desiredW: 64, originY: 0.93 },
-        { type: 'mega_left_moto_blue', desiredW: 66, originY: 0.93 }
+        // Sedans & Taxi
+        { type: 'left_car_toyota_grey', desiredW: 120, originY: 0.90 },
+        { type: 'left_car_hyundai_blue', desiredW: 120, originY: 0.90 },
+        { type: 'left_car_nissan_silver', desiredW: 118, originY: 0.90 },
+        { type: 'left_taxi_chevy_yellow', desiredW: 120, originY: 0.90 },
+        { type: 'left_car_renault_red', desiredW: 118, originY: 0.90 },
+        { type: 'left_car_mg_blue', desiredW: 120, originY: 0.90 },
+        { type: 'left_car_skoda_green', desiredW: 120, originY: 0.90 },
+        { type: 'left_car_bmw_white', desiredW: 120, originY: 0.90 },
+        { type: 'left_car_mercedes_black', desiredW: 120, originY: 0.90 },
+        // Tricycles & Motos
+        { type: 'left_tricycle_red', desiredW: 108, originY: 0.91 },
+        { type: 'left_tricycle_blue', desiredW: 108, originY: 0.91 },
+        { type: 'left_moto_red', desiredW: 60, originY: 0.93 },
+        { type: 'left_moto_white', desiredW: 58, originY: 0.93 },
+        { type: 'left_moto_blue', desiredW: 58, originY: 0.93 }
       ];
     }
     return this._oncomingSpecs;
@@ -1033,7 +1028,7 @@ class GameScene extends Phaser.Scene {
 
   _hornCategoryForType(type) {
     if (!type) return 'sedan';
-    const clean = type.replace(/^(front_|oncoming_|right_|left_|mega_right_|mega_left_)/, '');
+    const clean = type.replace(/^(front_|oncoming_|right_|left_)/, '');
     if (clean.startsWith('bus_')) return 'bus';
     if (clean.startsWith('truck_') || clean.startsWith('pickup_')) return 'truck';
     if (clean.startsWith('moto_')) return 'moto';
@@ -1128,10 +1123,8 @@ class GameScene extends Phaser.Scene {
     if (this.state === 'menu') {
       const py = this.zToY(this.cfg.PLAYER_Z);
       const bob = Math.sin(tSec * 3.2) * 1.1;
-      const menuX = this.laneXAtY(2, py);
-      this.player.setPosition(menuX, py + bob);
-      this.player.setRotation(-0.14);
-      this.playerShadow.setPosition(menuX, py + 14);
+      this.player.setPosition(this.centerX, py + bob);
+      this.playerShadow.setPosition(this.centerX, py + 14);
       return;
     }
 
@@ -1162,9 +1155,8 @@ class GameScene extends Phaser.Scene {
 
     const py = this.zToY(this.cfg.PLAYER_Z);
     const roadHW = this.roadHalfWidthAtY(py);
-    const roadCX = this.roadCenterXAtY(py);
-    const minX = roadCX - roadHW * 0.76;
-    const maxX = roadCX + roadHW * 0.76;
+    const minX = this.centerX - roadHW * 0.76;
+    const maxX = this.centerX + roadHW * 0.76;
 
     const keyDir =
       (this.cursors && this.cursors.left.isDown) || (this.keyA && this.keyA.isDown)
@@ -1203,13 +1195,13 @@ class GameScene extends Phaser.Scene {
     }
 
     // Keep currentLane synced to nearest lane (0..3)
-    const normX = (this.playerX - roadCX) / Math.max(1, roadHW);
+    const normX = (this.playerX - this.centerX) / Math.max(1, roadHW);
     this.currentLane = normX < -0.48 ? 0 : normX < 0 ? 1 : normX < 0.48 ? 2 : 3;
 
-    // Natural progressive lean relative to the diagonal road angle (-0.14 rad)
+    // Natural progressive lean: gentle on short taps, deeper & smooth on sustained turns
     const leanProgress = Phaser.Math.Clamp(this.steerHoldTime / 0.35, 0, 1);
     const easedLean = 1 - Math.pow(1 - leanProgress, 2);
-    const targetTilt = -0.14 + (isActuallyTurning ? Math.sign(actualDx) * (0.10 + 0.13 * easedLean) : 0);
+    const targetTilt = isActuallyTurning ? Math.sign(actualDx) * (0.10 + 0.13 * easedLean) : 0;
     const tiltRate = isActuallyTurning ? 10 : 13;
     this.playerTilt += (targetTilt - this.playerTilt) * (1 - Math.exp(-tiltRate * dt));
 
@@ -1289,7 +1281,7 @@ class GameScene extends Phaser.Scene {
       const py = this.zToY(p.z);
       const phw = this.roadHalfWidthAtY(py);
       const psc = this.scaleAtY(py);
-      const px = this.roadCenterXAtY(py) + p.side * (phw + p.offset * psc);
+      const px = this.centerX + p.side * (phw + p.offset * psc);
       p.sprite.setPosition(px, py);
       p.sprite.setScale(p.baseScale * psc, p.baseScale * psc * 0.72);
     }
@@ -1308,7 +1300,7 @@ class GameScene extends Phaser.Scene {
       const hw = this.roadHalfWidthAtY(y);
       const cw = this.curbWidthAtY(y);
       const perspScale = this.scaleAtY(y);
-      const x = this.roadCenterXAtY(y) + s.side * (hw + cw + s.offsetFromCurb * perspScale);
+      const x = this.centerX + s.side * (hw + cw + s.offsetFromCurb * perspScale);
 
       s.sprite.setPosition(x, y);
       s.sprite.setScale(s.baseScale * perspScale);
@@ -1374,12 +1366,11 @@ class GameScene extends Phaser.Scene {
 
           // Low speed only: solid separation + recoil reaction, never clip through
           const py = this.zToY(pz);
-          const roadCX = this.roadCenterXAtY(y);
-          const minX = roadCX - roadHW * 0.76;
-          const maxX = roadCX + roadHW * 0.76;
+          const minX = this.centerX - roadHW * 0.76;
+          const maxX = this.centerX + roadHW * 0.76;
           let pushDir = this.playerX >= x ? 1 : -1;
           if (Math.abs(this.playerX - x) <= 8) {
-            pushDir = x >= roadCX ? -1 : 1;
+            pushDir = x >= this.centerX ? -1 : 1;
           }
           // If pushing outward would hit the curb, push toward road center instead
           if (pushDir < 0 && x - solidHalfW < minX) pushDir = 1;

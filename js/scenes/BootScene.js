@@ -69,20 +69,25 @@ class BootScene extends Phaser.Scene {
     this.load.image('tricycle_red', 'assets/images/tricycle_red.png');
     this.load.image('tricycle_blue_pne', 'assets/images/tricycle_blue_pne.png');
 
-    // Mega Mod: angled right-lane (rear 3/4) & left-lane (front 3/4) vehicles
-    const megaKeys = [
-      'mega_right_car_toyota_red', 'mega_right_car_hyundai_purple', 'mega_right_car_nissan_teal',
-      'mega_right_taxi_chevy_white', 'mega_right_car_renault_orange', 'mega_right_car_mg_green',
-      'mega_right_car_skoda_blue', 'mega_right_car_bmw_silver', 'mega_right_car_mercedes_blue',
-      'mega_right_tricycle_red', 'mega_right_tricycle_blue',
-      'mega_right_moto_yellow', 'mega_right_moto_purple', 'mega_right_moto_green', 'mega_right_moto_blue',
-      'mega_left_car_toyota_grey', 'mega_left_car_hyundai_blue', 'mega_left_car_nissan_silver',
-      'mega_left_taxi_chevy_yellow', 'mega_left_car_renault_red', 'mega_left_car_mg_blue',
-      'mega_left_car_skoda_green', 'mega_left_car_bmw_white', 'mega_left_car_mercedes_black',
-      'mega_left_tricycle_red', 'mega_left_tricycle_blue',
-      'mega_left_moto_red', 'mega_left_moto_white', 'mega_left_moto_blue'
+    // Front-facing oncoming vehicles for the left half of the road
+    const leftKeys = [
+      'left_car_toyota_grey', 'left_car_hyundai_blue', 'left_car_nissan_silver',
+      'left_taxi_chevy_yellow', 'left_car_renault_red', 'left_car_mg_blue',
+      'left_car_skoda_green', 'left_car_bmw_white', 'left_car_mercedes_black',
+      'left_tricycle_red', 'left_tricycle_blue', 'left_moto_red', 'left_moto_white', 'left_moto_blue'
     ];
-    for (const key of megaKeys) {
+    for (const key of leftKeys) {
+      this.load.image(key, `assets/images/${key}.png`);
+    }
+
+    // Rear-view vehicles for the right half of the road
+    const rightKeys = [
+      'right_car_corolla_grey', 'right_car_elantra_blue', 'right_car_sunny_silver', 'right_taxi_aveo_yellow', 'right_car_logan_red',
+      'right_car_sportage_white', 'right_car_jeep_black', 'right_car_mg_blue', 'right_car_chery_silver', 'right_car_skoda_green',
+      'right_tuktuk_yellow', 'right_tricycle_red', 'right_moto_red', 'right_moto_grey', 'right_moto_white',
+      'right_pickup_chevy_white', 'right_van_suzuki_white'
+    ];
+    for (const key of rightKeys) {
       this.load.image(key, `assets/images/${key}.png`);
     }
 
