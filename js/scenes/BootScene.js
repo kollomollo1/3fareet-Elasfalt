@@ -71,10 +71,8 @@ class BootScene extends Phaser.Scene {
 
     // Front-facing oncoming vehicles for the left half of the road
     const leftKeys = [
-      'left_car_toyota_grey', 'left_car_hyundai_blue', 'left_car_nissan_silver',
-      'left_taxi_chevy_yellow', 'left_car_renault_red', 'left_car_mg_blue',
-      'left_car_skoda_green', 'left_car_bmw_white', 'left_car_mercedes_black',
-      'left_tricycle_red', 'left_tricycle_blue', 'left_moto_red', 'left_moto_white', 'left_moto_blue'
+      'left_v2_car_toyota_red', 'left_v2_car_kia_blue', 'left_v2_car_renault_yellow', 'left_v2_car_skoda_green', 'left_v2_car_honda_white',
+      'left_v2_car_suzuki_silver', 'left_v2_pickup_mitsubishi_orange', 'left_v2_car_beetle_blue', 'left_v2_car_mustang_purple', 'left_v2_car_bmw_blue'
     ];
     for (const key of leftKeys) {
       this.load.image(key, `assets/images/${key}.png`);

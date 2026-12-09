@@ -663,7 +663,7 @@ class GameScene extends Phaser.Scene {
     const finalScore = Math.floor(this.score);
     const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
 
-    const cleanType = hitType ? hitType.replace(/^(front_|oncoming_|right_|left_)/, '') : '';
+    const cleanType = hitType ? hitType.replace(/^(front_|oncoming_|right_|left_v2_|left_)/, '') : '';
     let reason = 'اصطدمت بعائق في الطريق';
     if (cleanType.startsWith('bus_')) reason = 'اصطدمت بأتوبيس في الاتجاه المعاكس!';
     else if (cleanType.startsWith('truck_')) reason = 'اصطدمت بعربية نقل في الطريق!';
@@ -942,22 +942,16 @@ class GameScene extends Phaser.Scene {
   _getOncomingSpecs() {
     if (!this._oncomingSpecs) {
       this._oncomingSpecs = [
-        // Sedans & Taxi
-        { type: 'left_car_toyota_grey', desiredW: 120, originY: 0.90 },
-        { type: 'left_car_hyundai_blue', desiredW: 120, originY: 0.90 },
-        { type: 'left_car_nissan_silver', desiredW: 118, originY: 0.90 },
-        { type: 'left_taxi_chevy_yellow', desiredW: 120, originY: 0.90 },
-        { type: 'left_car_renault_red', desiredW: 118, originY: 0.90 },
-        { type: 'left_car_mg_blue', desiredW: 120, originY: 0.90 },
-        { type: 'left_car_skoda_green', desiredW: 120, originY: 0.90 },
-        { type: 'left_car_bmw_white', desiredW: 120, originY: 0.90 },
-        { type: 'left_car_mercedes_black', desiredW: 120, originY: 0.90 },
-        // Tricycles & Motos
-        { type: 'left_tricycle_red', desiredW: 108, originY: 0.91 },
-        { type: 'left_tricycle_blue', desiredW: 108, originY: 0.91 },
-        { type: 'left_moto_red', desiredW: 60, originY: 0.93 },
-        { type: 'left_moto_white', desiredW: 58, originY: 0.93 },
-        { type: 'left_moto_blue', desiredW: 58, originY: 0.93 }
+        { type: 'left_v2_car_toyota_red', desiredW: 120, originY: 0.90 },
+        { type: 'left_v2_car_kia_blue', desiredW: 122, originY: 0.90 },
+        { type: 'left_v2_car_renault_yellow', desiredW: 120, originY: 0.90 },
+        { type: 'left_v2_car_skoda_green', desiredW: 120, originY: 0.90 },
+        { type: 'left_v2_car_honda_white', desiredW: 120, originY: 0.90 },
+        { type: 'left_v2_car_suzuki_silver', desiredW: 118, originY: 0.90 },
+        { type: 'left_v2_pickup_mitsubishi_orange', desiredW: 122, originY: 0.89 },
+        { type: 'left_v2_car_beetle_blue', desiredW: 116, originY: 0.90 },
+        { type: 'left_v2_car_mustang_purple', desiredW: 122, originY: 0.90 },
+        { type: 'left_v2_car_bmw_blue', desiredW: 120, originY: 0.90 }
       ];
     }
     return this._oncomingSpecs;
@@ -1028,7 +1022,7 @@ class GameScene extends Phaser.Scene {
 
   _hornCategoryForType(type) {
     if (!type) return 'sedan';
-    const clean = type.replace(/^(front_|oncoming_|right_|left_)/, '');
+    const clean = type.replace(/^(front_|oncoming_|right_|left_v2_|left_)/, '');
     if (clean.startsWith('bus_')) return 'bus';
     if (clean.startsWith('truck_') || clean.startsWith('pickup_')) return 'truck';
     if (clean.startsWith('moto_')) return 'moto';
