@@ -70,17 +70,13 @@ class BootScene extends Phaser.Scene {
     this.load.image('tricycle_blue_pne', 'assets/images/tricycle_blue_pne.png');
 
     // Front-facing oncoming vehicles for the left half of the road
-    const oncomingKeys = [
-      'oncoming_bus_ramses', 'oncoming_bus_mcv', 'oncoming_bus_school', 'oncoming_bus_scania', 'oncoming_bus_red',
-      'oncoming_truck_isuzu', 'oncoming_truck_chevy_art', 'oncoming_truck_fuso_sand', 'oncoming_pickup_toyota',
-      'oncoming_pickup_chevy', 'oncoming_truck_jac_gas',
-      'oncoming_moto_black', 'oncoming_moto_red', 'oncoming_moto_scooter', 'oncoming_moto_sport',
-      'oncoming_tuktuk_yellow', 'oncoming_tuktuk_black', 'oncoming_tricycle_red', 'oncoming_tricycle_blue',
-      'oncoming_car_jeep_black', 'oncoming_car_nissan_silver', 'oncoming_car_peugeot_blue',
-      'oncoming_car_mg_red', 'oncoming_car_hyundai_white', 'oncoming_car_suzuki_yellow',
-      'oncoming_car_skoda_green', 'oncoming_car_duster_orange', 'oncoming_van_suzuki_silver', 'oncoming_car_byd_blue'
+    const leftKeys = [
+      'left_car_toyota_grey', 'left_car_hyundai_blue', 'left_car_nissan_silver',
+      'left_taxi_chevy_yellow', 'left_car_renault_red', 'left_car_mg_blue',
+      'left_car_skoda_green', 'left_car_bmw_white', 'left_car_mercedes_black',
+      'left_tricycle_red', 'left_tricycle_blue', 'left_moto_red', 'left_moto_white', 'left_moto_blue'
     ];
-    for (const key of oncomingKeys) {
+    for (const key of leftKeys) {
       this.load.image(key, `assets/images/${key}.png`);
     }
 
