@@ -623,6 +623,7 @@ class GameScene extends Phaser.Scene {
       this.cameras.main.shake(240, 0.011);
       this._spawnBurst(this.playerX, py - 12, 16, 0xf2b738, 145);
       this._spawnBurst(this.playerX, py - 12, 12, 0x8f7a62, 110);
+      window.EgyptAudio.playCrashHornChorus(2.0);
     } else {
       this.cameras.main.shake(150, 0.006);
       this._spawnBurst(this.playerX, py - 10, 8, 0xf2b738, 95);

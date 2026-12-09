@@ -318,6 +318,27 @@
       }
     }
 
+    /**
+     * Play a loud, continuous 2-second multi-vehicle horn chorus when the tuk-tuk flips.
+     */
+    playCrashHornChorus(durationSec = 2.0) {
+      this.init();
+      if (!this.ctx || this.sfxMuted) return;
+
+      const now = this.ctx.currentTime;
+      const d = Math.max(1.5, durationSec);
+
+      // Sustained overlapping horns from surrounding traffic for ~2 seconds
+      this._hornBlast(this.sfxGain, now + 0.02, { freqs: [392, 493.88], dur: 0.65, vol: 0.34, type: 'sawtooth', filterFreq: 1250, drop: 0.97 });
+      this._hornBlast(this.sfxGain, now + 0.12, { freqs: [523.25, 659.25], dur: 0.22, vol: 0.30, type: 'sawtooth', filterFreq: 1550 });
+      this._hornBlast(this.sfxGain, now + 0.38, { freqs: [523.25, 659.25], dur: 0.36, vol: 0.32, type: 'sawtooth', filterFreq: 1550, drop: 0.98 });
+      this._hornBlast(this.sfxGain, now + 0.55, { freqs: [146.83, 185.00], dur: 0.75, vol: 0.36, type: 'sawtooth', filterFreq: 760, attack: 0.02, drop: 0.96 });
+      this._hornBlast(this.sfxGain, now + 0.85, { freqs: [349.23, 440], dur: 0.58, vol: 0.33, type: 'sawtooth', filterFreq: 1180, drop: 0.96 });
+      this._hornBlast(this.sfxGain, now + 1.15, { freqs: [207.65, 261.63], dur: 0.45, vol: 0.34, type: 'square', filterFreq: 880, attack: 0.015, drop: 0.95 });
+      this._hornBlast(this.sfxGain, now + 1.40, { freqs: [392, 493.88], dur: Math.max(0.45, d - 1.40), vol: 0.34, type: 'sawtooth', filterFreq: 1250, drop: 0.95 });
+      this._hornBlast(this.sfxGain, now + 1.55, { freqs: [587.33, 739.99], dur: Math.max(0.35, d - 1.55), vol: 0.28, type: 'sawtooth', filterFreq: 1600, drop: 0.96 });
+    }
+
     _hornBlast(dest, startTime, opts) {
       const {
         freqs,
