@@ -663,9 +663,11 @@ class GameScene extends Phaser.Scene {
     const finalScore = Math.floor(this.score);
     const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
 
-    const cleanType = hitType ? hitType.replace(/^front_/, '') : '';
+    const cleanType = hitType ? hitType.replace(/^(front_|oncoming_)/, '') : '';
     let reason = 'اصطدمت بعائق في الطريق';
-    if (cleanType.startsWith('taxi_')) reason = 'اصطدمت بسيارة تاكسي!';
+    if (cleanType.startsWith('bus_')) reason = 'اصطدمت بأتوبيس في الاتجاه المعاكس!';
+    else if (cleanType.startsWith('truck_')) reason = 'اصطدمت بعربية نقل في الطريق!';
+    else if (cleanType.startsWith('taxi_')) reason = 'اصطدمت بسيارة تاكسي!';
     else if (cleanType.startsWith('van_')) reason = 'اصطدمت بسوزوكي فان في الطريق!';
     else if (cleanType.startsWith('pickup_')) reason = 'اصطدمت بسيارة ربع نقل!';
     else if (cleanType.startsWith('moto_')) reason = 'اصطدمت بموتوسيكل في الطريق!';
@@ -945,30 +947,90 @@ class GameScene extends Phaser.Scene {
     return this.vehicleBag.pop();
   }
 
+  _getOncomingSpecs() {
+    if (!this._oncomingSpecs) {
+      this._oncomingSpecs = [
+        // Buses
+        { type: 'oncoming_bus_ramses', desiredW: 132, originY: 0.90 },
+        { type: 'oncoming_bus_mcv', desiredW: 132, originY: 0.90 },
+        { type: 'oncoming_bus_school', desiredW: 134, originY: 0.90 },
+        { type: 'oncoming_bus_scania', desiredW: 132, originY: 0.90 },
+        { type: 'oncoming_bus_red', desiredW: 132, originY: 0.90 },
+        // Trucks & Pickups
+        { type: 'oncoming_truck_isuzu', desiredW: 126, originY: 0.89 },
+        { type: 'oncoming_truck_chevy_art', desiredW: 126, originY: 0.89 },
+        { type: 'oncoming_truck_fuso_sand', desiredW: 128, originY: 0.89 },
+        { type: 'oncoming_pickup_toyota', desiredW: 120, originY: 0.89 },
+        { type: 'oncoming_pickup_chevy', desiredW: 120, originY: 0.89 },
+        { type: 'oncoming_truck_jac_gas', desiredW: 126, originY: 0.89 },
+        // Cars & Van
+        { type: 'oncoming_car_jeep_black', desiredW: 122, originY: 0.90 },
+        { type: 'oncoming_car_nissan_silver', desiredW: 118, originY: 0.90 },
+        { type: 'oncoming_car_peugeot_blue', desiredW: 120, originY: 0.90 },
+        { type: 'oncoming_car_mg_red', desiredW: 120, originY: 0.90 },
+        { type: 'oncoming_car_hyundai_white', desiredW: 118, originY: 0.90 },
+        { type: 'oncoming_car_suzuki_yellow', desiredW: 118, originY: 0.90 },
+        { type: 'oncoming_car_skoda_green', desiredW: 118, originY: 0.90 },
+        { type: 'oncoming_car_duster_orange', desiredW: 122, originY: 0.90 },
+        { type: 'oncoming_van_suzuki_silver', desiredW: 112, originY: 0.90 },
+        { type: 'oncoming_car_byd_blue', desiredW: 118, originY: 0.90 },
+        // Motos, Tuk-Tuks & Tricycles
+        { type: 'oncoming_moto_black', desiredW: 60, originY: 0.93 },
+        { type: 'oncoming_moto_red', desiredW: 58, originY: 0.93 },
+        { type: 'oncoming_moto_scooter', desiredW: 56, originY: 0.93 },
+        { type: 'oncoming_moto_sport', desiredW: 58, originY: 0.93 },
+        { type: 'oncoming_tuktuk_yellow', desiredW: 102, originY: 0.91 },
+        { type: 'oncoming_tuktuk_black', desiredW: 102, originY: 0.91 },
+        { type: 'oncoming_tricycle_red', desiredW: 108, originY: 0.91 },
+        { type: 'oncoming_tricycle_blue', desiredW: 108, originY: 0.91 }
+      ];
+    }
+    return this._oncomingSpecs;
+  }
+
+  _drawNextOncomingSpec() {
+    if (!this.oncomingBag || this.oncomingBag.length === 0) {
+      this.oncomingBag = this._getOncomingSpecs().slice();
+      Phaser.Utils.Array.Shuffle(this.oncomingBag);
+      if (this.lastOncomingType && this.oncomingBag.length > 1 && this.oncomingBag[this.oncomingBag.length - 1].type === this.lastOncomingType) {
+        const swapIdx = Math.floor(Math.random() * (this.oncomingBag.length - 1));
+        const lastIdx = this.oncomingBag.length - 1;
+        [this.oncomingBag[swapIdx], this.oncomingBag[lastIdx]] = [this.oncomingBag[lastIdx], this.oncomingBag[swapIdx]];
+      }
+    }
+    return this.oncomingBag.pop();
+  }
+
   _trySpawnSingleVehicle() {
     const slot = this.trafficPool.find((v) => !v.active);
     if (!slot) return false;
 
-    const spec = this._drawNextVehicleSpec();
+    // Left half (lanes 0, 1): oncoming front-facing vehicles coming toward player;
+    // Right half (lanes 2, 3): same-direction rear-view vehicles moving forward slower than player.
+    const isOncomingSide = Math.random() < 0.48;
+    const spec = isOncomingSide ? this._drawNextOncomingSpec() : this._drawNextVehicleSpec();
     const spawnZ = -0.09 - Math.random() * 0.05;
-    const relFactor = 1.0 - spec.driveFactor;
+    const driveFactor = isOncomingSide ? -(0.22 + Math.random() * 0.14) : spec.driveFactor;
+    const relFactor = 1.0 - driveFactor;
 
-    const lanes = [0, 1, 2, 3];
+    const lanes = isOncomingSide ? [0, 1] : [2, 3];
     Phaser.Utils.Array.Shuffle(lanes);
     const chosenLane = lanes.find((ln) => this._canSafelySpawn(ln, spawnZ, relFactor));
     if (chosenLane === undefined) {
-      const insertAt = Math.floor(Math.random() * (this.vehicleBag.length + 1));
-      this.vehicleBag.splice(insertAt, 0, spec);
+      const targetBag = isOncomingSide ? this.oncomingBag : this.vehicleBag;
+      const insertAt = Math.floor(Math.random() * (targetBag.length + 1));
+      targetBag.splice(insertAt, 0, spec);
       return false;
     }
 
-    this.lastVehicleType = spec.type;
+    if (isOncomingSide) this.lastOncomingType = spec.type;
+    else this.lastVehicleType = spec.type;
     slot.active = true;
     slot.bumped = false;
     slot.type = spec.type;
     slot.lane = chosenLane;
     slot.z = spawnZ;
-    slot.driveFactor = spec.driveFactor;
+    slot.driveFactor = driveFactor;
     slot.sprite.setTexture(spec.type);
     slot.sprite.setOrigin(0.5, spec.originY || 0.89);
     slot.baseScale = (spec.desiredW * 0.84) / Math.max(1, slot.sprite.width);
@@ -991,7 +1053,7 @@ class GameScene extends Phaser.Scene {
 
   _hornCategoryForType(type) {
     if (!type) return 'sedan';
-    const clean = type.replace(/^front_/, '');
+    const clean = type.replace(/^(front_|oncoming_)/, '');
     if (clean.startsWith('bus_')) return 'bus';
     if (clean.startsWith('truck_') || clean.startsWith('pickup_')) return 'truck';
     if (clean.startsWith('moto_')) return 'moto';
