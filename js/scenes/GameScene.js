@@ -1487,8 +1487,8 @@ class GameScene extends Phaser.Scene {
       const y = this.zToY(c.z);
       const x = this.laneXAtY(c.lane, y);
       const persp = this.scaleAtY(y);
-      const hover = (12 + Math.sin(tSec * 3.0 + c.phase) * 3.5) * persp;
-      const baseCoinScale = persp * 0.23;
+      const hover = (10 + Math.sin(tSec * 3.0 + c.phase) * 3.0) * persp;
+      const baseCoinScale = persp * 0.155;
       const cosSpin = Math.cos(tSec * 2.6 + c.phase);
       const spinX = baseCoinScale * Math.max(0.14, Math.abs(cosSpin));
       const coinFace = cosSpin >= 0 ? 'coin_egp' : 'coin_egp_back';
@@ -1500,8 +1500,8 @@ class GameScene extends Phaser.Scene {
       c.sprite.setScale(spinX, baseCoinScale);
       c.sprite.setDepth(35 + c.z * 48);
 
-      c.shadow.setPosition(x, y + 5 * persp);
-      c.shadow.setSize(34 * persp, 12 * persp);
+      c.shadow.setPosition(x, y + 4 * persp);
+      c.shadow.setSize(24 * persp, 8 * persp);
       c.shadow.setDepth(14 + c.z * 20);
 
       if (Math.abs(c.z - pz) < zWin) {

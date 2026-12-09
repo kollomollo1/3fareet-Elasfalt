@@ -19,6 +19,7 @@
       antialias: true,
       pixelArt: false,
       roundPixels: false,
+      mipmapFilter: 'LINEAR_MIPMAP_LINEAR',
       powerPreference: 'high-performance'
     },
     fps: {
