@@ -384,7 +384,7 @@ class GameScene extends Phaser.Scene {
   _createPlayer() {
     const startY = this.zToY(this.cfg.PLAYER_Z);
     const startX = this.laneXAtY(2, startY);
-    const initialSkin = (window.EgyptUI && window.EgyptUI.getSelectedSkin()) || 'player_tuktuk_1';
+    const initialSkin = (window.EgyptUI && window.EgyptUI.getSelectedSkin()) || 'player_tuktuk_4';
 
     this.playerShadow = this.add.ellipse(startX, startY + 14, 86, 30, 0x110b06, 0.46).setDepth(78);
     this.player = this.add.image(startX, startY, initialSkin).setOrigin(0.5, 0.78).setDepth(80);

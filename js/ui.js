@@ -57,8 +57,9 @@
       };
 
       const skins = GAME_CONFIG.PLAYER_TUKTUK_SKINS || [];
+      const defaultSkin = skins.some((s) => s.key === 'player_tuktuk_4') ? 'player_tuktuk_4' : (skins[0] ? skins[0].key : 'player_tuktuk_4');
       const savedSkin = localStorage.getItem(GAME_CONFIG.STORAGE_TUKTUK_SKIN);
-      this.selectedSkin = skins.some((s) => s.key === savedSkin) ? savedSkin : (skins[0] ? skins[0].key : 'player_tuktuk_1');
+      this.selectedSkin = skins.some((s) => s.key === savedSkin) ? savedSkin : defaultSkin;
 
       this._renderSkinPicker();
       this._bindEvents();
