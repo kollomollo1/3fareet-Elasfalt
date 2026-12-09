@@ -38,8 +38,10 @@
     ROAD_TOP_Y: -24,
     ROAD_BOTTOM_Y: 1080,
     // Road width occupies ~72% at the bottom and converges cleanly toward the top
-    ROAD_TOP_HALF_W: 128,
-    ROAD_BOTTOM_HALF_W: 215,
+    ROAD_TOP_HALF_W: 120,
+    ROAD_BOTTOM_HALF_W: 196,
+    ROAD_TOP_CENTER_X: 125,
+    ROAD_BOTTOM_CENTER_X: 365,
     CURB_TOP_W: 10,
     CURB_BOTTOM_W: 22,
 
