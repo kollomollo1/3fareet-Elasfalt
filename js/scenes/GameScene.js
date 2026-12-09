@@ -663,7 +663,7 @@ class GameScene extends Phaser.Scene {
     const finalScore = Math.floor(this.score);
     const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
 
-    const cleanType = hitType ? hitType.replace(/^(front_|oncoming_)/, '') : '';
+    const cleanType = hitType ? hitType.replace(/^(front_|oncoming_|right_)/, '') : '';
     let reason = 'اصطدمت بعائق في الطريق';
     if (cleanType.startsWith('bus_')) reason = 'اصطدمت بأتوبيس في الاتجاه المعاكس!';
     else if (cleanType.startsWith('truck_')) reason = 'اصطدمت بعربية نقل في الطريق!';
@@ -898,36 +898,28 @@ class GameScene extends Phaser.Scene {
   _getTrafficSpecs() {
     if (!this._trafficSpecs) {
       this._trafficSpecs = [
-        // Taxi & Private Cars / SUVs / Van
-        { type: 'taxi_white', driveFactor: 0.47, desiredW: 120, originY: 0.89 },
-        { type: 'car_chevy_grey', driveFactor: 0.48, desiredW: 120, originY: 0.89 },
-        { type: 'car_elantra_red', driveFactor: 0.49, desiredW: 120, originY: 0.89 },
-        { type: 'car_corolla_white', driveFactor: 0.48, desiredW: 120, originY: 0.89 },
-        { type: 'car_sportage_blue', driveFactor: 0.47, desiredW: 126, originY: 0.89 },
-        { type: 'car_nissan_silver', driveFactor: 0.48, desiredW: 118, originY: 0.89 },
-        { type: 'car_logan_yellow', driveFactor: 0.46, desiredW: 118, originY: 0.89 },
-        { type: 'car_lancer_grey', driveFactor: 0.49, desiredW: 120, originY: 0.89 },
-        { type: 'van_suzuki_white', driveFactor: 0.43, desiredW: 112, originY: 0.89 },
-        { type: 'car_mg_maroon', driveFactor: 0.48, desiredW: 126, originY: 0.89 },
-        { type: 'car_mercedes_black', driveFactor: 0.50, desiredW: 122, originY: 0.89 },
-        { type: 'car_byd_blue', driveFactor: 0.49, desiredW: 120, originY: 0.89 },
+        // Sedans & Taxi
+        { type: 'right_car_corolla_grey', driveFactor: 0.48, desiredW: 120, originY: 0.89 },
+        { type: 'right_car_elantra_blue', driveFactor: 0.49, desiredW: 120, originY: 0.89 },
+        { type: 'right_car_sunny_silver', driveFactor: 0.48, desiredW: 118, originY: 0.89 },
+        { type: 'right_taxi_aveo_yellow', driveFactor: 0.47, desiredW: 120, originY: 0.89 },
+        { type: 'right_car_logan_red', driveFactor: 0.47, desiredW: 118, originY: 0.89 },
 
-        // Pickups (ربع نقل)
-        { type: 'pickup_toyota_white', driveFactor: 0.42, desiredW: 124, originY: 0.88 },
-        { type: 'pickup_chevy_white', driveFactor: 0.42, desiredW: 124, originY: 0.88 },
+        // SUVs
+        { type: 'right_car_sportage_white', driveFactor: 0.48, desiredW: 124, originY: 0.89 },
+        { type: 'right_car_jeep_black', driveFactor: 0.50, desiredW: 124, originY: 0.89 },
+        { type: 'right_car_mg_blue', driveFactor: 0.48, desiredW: 122, originY: 0.89 },
+        { type: 'right_car_chery_silver', driveFactor: 0.48, desiredW: 122, originY: 0.89 },
+        { type: 'right_car_skoda_green', driveFactor: 0.49, desiredW: 124, originY: 0.89 },
 
-        // Motorcycles (موتوسيكلات)
-        { type: 'moto_red_hoodie', driveFactor: 0.53, desiredW: 60, originY: 0.93 },
-        { type: 'moto_black_rider', driveFactor: 0.52, desiredW: 58, originY: 0.93 },
-        { type: 'moto_red_helmet', driveFactor: 0.54, desiredW: 56, originY: 0.93 },
-        { type: 'moto_grey_scooter', driveFactor: 0.50, desiredW: 56, originY: 0.93 },
-        { type: 'moto_sport_rider', driveFactor: 0.55, desiredW: 60, originY: 0.93 },
-
-        // Tuk-Tuks & Tricycles (توك توك وتروسيكل)
-        { type: 'tuktuk_yellow', driveFactor: 0.45, desiredW: 102, originY: 0.91 },
-        { type: 'tuktuk_black', driveFactor: 0.46, desiredW: 102, originY: 0.91 },
-        { type: 'tricycle_red', driveFactor: 0.43, desiredW: 108, originY: 0.91 },
-        { type: 'tricycle_blue_pne', driveFactor: 0.42, desiredW: 108, originY: 0.91 }
+        // Tuk-Tuk, Tricycle, Motos, Pickup & Van
+        { type: 'right_tuktuk_yellow', driveFactor: 0.45, desiredW: 102, originY: 0.91 },
+        { type: 'right_tricycle_red', driveFactor: 0.43, desiredW: 108, originY: 0.91 },
+        { type: 'right_moto_red', driveFactor: 0.53, desiredW: 58, originY: 0.93 },
+        { type: 'right_moto_grey', driveFactor: 0.52, desiredW: 58, originY: 0.93 },
+        { type: 'right_moto_white', driveFactor: 0.54, desiredW: 58, originY: 0.93 },
+        { type: 'right_pickup_chevy_white', driveFactor: 0.42, desiredW: 124, originY: 0.88 },
+        { type: 'right_van_suzuki_white', driveFactor: 0.43, desiredW: 114, originY: 0.89 }
       ];
     }
     return this._trafficSpecs;
@@ -1053,7 +1045,7 @@ class GameScene extends Phaser.Scene {
 
   _hornCategoryForType(type) {
     if (!type) return 'sedan';
-    const clean = type.replace(/^(front_|oncoming_)/, '');
+    const clean = type.replace(/^(front_|oncoming_|right_)/, '');
     if (clean.startsWith('bus_')) return 'bus';
     if (clean.startsWith('truck_') || clean.startsWith('pickup_')) return 'truck';
     if (clean.startsWith('moto_')) return 'moto';

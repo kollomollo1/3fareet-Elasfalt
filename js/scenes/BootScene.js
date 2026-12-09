@@ -84,6 +84,17 @@ class BootScene extends Phaser.Scene {
       this.load.image(key, `assets/images/${key}.png`);
     }
 
+    // Rear-view vehicles for the right half of the road
+    const rightKeys = [
+      'right_car_corolla_grey', 'right_car_elantra_blue', 'right_car_sunny_silver', 'right_taxi_aveo_yellow', 'right_car_logan_red',
+      'right_car_sportage_white', 'right_car_jeep_black', 'right_car_mg_blue', 'right_car_chery_silver', 'right_car_skoda_green',
+      'right_tuktuk_yellow', 'right_tricycle_red', 'right_moto_red', 'right_moto_grey', 'right_moto_white',
+      'right_pickup_chevy_white', 'right_van_suzuki_white'
+    ];
+    for (const key of rightKeys) {
+      this.load.image(key, `assets/images/${key}.png`);
+    }
+
     // Sidewalk shops, kiosks & Egyptian villagers
     this.load.image('kiosk_snacks', 'assets/images/kiosk_snacks.png');
     this.load.image('shop_cafe', 'assets/images/shop_cafe.png');
