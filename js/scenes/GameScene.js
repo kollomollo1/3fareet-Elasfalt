@@ -500,6 +500,7 @@ class GameScene extends Phaser.Scene {
     this.activePointerId = null;
     this.bumpCooldown = 0;
     this.crash = null;
+    this.hitVehicleCrash = null;
     if (this.crashMenuTimer) {
       this.crashMenuTimer.remove(false);
       this.crashMenuTimer = null;
@@ -519,8 +520,8 @@ class GameScene extends Phaser.Scene {
     }
     for (const v of this.trafficPool) {
       v.active = false;
-      v.sprite.setVisible(false);
-      v.shadow.setVisible(false);
+      v.sprite.setRotation(0).setVisible(false);
+      v.shadow.setAlpha(0.42).setVisible(false);
     }
     for (const s of this.sceneryPool) {
       s.active = false;
@@ -601,9 +602,10 @@ class GameScene extends Phaser.Scene {
     window.EgyptUI.showScreen('menu');
   }
 
-  _triggerGameOver(hitType, hitX) {
+  _triggerGameOver(hitVehicle, hitX) {
     if (this.state !== 'playing') return;
     this.state = 'crashing';
+    const hitType = typeof hitVehicle === 'string' ? hitVehicle : hitVehicle && hitVehicle.type;
     window.EgyptAudio.stopEngine();
     window.EgyptAudio.playCrash();
     const hitPan = typeof hitX === 'number' ? Phaser.Math.Clamp((hitX - this.centerX) / (this.W * 0.4), -0.85, 0.85) : 0;
@@ -664,6 +666,49 @@ class GameScene extends Phaser.Scene {
     const isNewRecord = window.EgyptUI.saveHighScore(finalScore);
 
     const cleanType = hitType ? hitType.replace(/^(front_|oncoming_|right_|left_v2_|left_)/, '') : '';
+    const shouldOpponentFlip =
+      cleanType.startsWith('moto_') ||
+      cleanType.startsWith('tuktuk_') ||
+      cleanType.startsWith('tricycle_');
+
+    this.hitVehicleCrash = null;
+    if (hitVehicle && hitVehicle.sprite) {
+      const oppSpr = hitVehicle.sprite;
+      const oppShd = hitVehicle.shadow;
+      const oppOriginY = oppSpr.originY || 0.89;
+      const oppY = oppSpr.y;
+      const oppCenterY = oppY - oppSpr.displayHeight * (oppOriginY - 0.5);
+      const oppPersp = this.scaleAtY(oppY);
+      const oppBaseScale = oppPersp * hitVehicle.baseScale;
+      const oppDir = -dir;
+
+      oppSpr.setOrigin(0.5, 0.5);
+      oppSpr.setPosition(oppSpr.x, oppCenterY);
+      oppSpr.setDepth(82);
+
+      this.hitVehicleCrash = {
+        sprite: oppSpr,
+        shadow: oppShd,
+        baseScale: oppBaseScale,
+        shadowW: oppSpr.displayWidth * 0.88,
+        shadowH: 26 * oppPersp,
+        t: 0,
+        willFlip: shouldOpponentFlip,
+        x: oppSpr.x,
+        groundY: oppCenterY,
+        shadowGroundY: oppY + 7 * oppPersp,
+        height: 0,
+        vx: shouldOpponentFlip ? oppDir * (105 + Math.random() * 35) : oppDir * (58 + Math.random() * 22),
+        vh: shouldOpponentFlip ? 490 : 0,
+        gravity: 1380,
+        angle: 0,
+        targetTilt: oppDir * 0.14,
+        angVel: shouldOpponentFlip ? oppDir * 9.2 : 0,
+        bounces: 0,
+        curbMinX: 90,
+        curbMaxX: this.W - 90
+      };
+    }
     let reason = 'اصطدمت بعائق في الطريق';
     if (cleanType.startsWith('bus_')) reason = 'اصطدمت بأتوبيس في الاتجاه المعاكس!';
     else if (cleanType.startsWith('truck_')) reason = 'اصطدمت بعربية نقل في الطريق!';
@@ -688,9 +733,7 @@ class GameScene extends Phaser.Scene {
     });
   }
 
-  _updateCrash(dt) {
-    const c = this.crash;
-    if (!c) return;
+  _stepCrashBody(c, sprite, shadow, baseScale, isPlayer, dt) {
     c.t += dt;
 
     // Horizontal motion with curb bounce and friction
@@ -706,19 +749,23 @@ class GameScene extends Phaser.Scene {
     }
 
     if (!c.willFlip) {
-      // Low/medium-speed crash: skid and tilt slightly without flipping over
+      // Non-flipping vehicle (car/pickup/van/truck): recoil sideways and rock slightly
       c.vx *= Math.exp(-6.5 * dt);
-      c.angle += (c.targetTilt - c.angle) * (1 - Math.exp(-10 * dt));
-      this.player.setPosition(c.x, c.groundY);
-      this.player.setRotation(c.angle);
-      this.player.setScale(this.playerBaseScale);
-      this.playerShadow.setPosition(c.x, c.shadowGroundY);
-      this.playerShadow.setScale(1, 1);
-      this.playerShadow.setAlpha(0.46);
+      const tiltTarget = isPlayer ? c.targetTilt : c.targetTilt * Math.exp(-2.8 * c.t);
+      c.angle += (tiltTarget - c.angle) * (1 - Math.exp(-12 * dt));
+      sprite.setPosition(c.x, c.groundY);
+      sprite.setRotation(c.angle);
+      sprite.setScale(baseScale);
+      shadow.setPosition(c.x, c.shadowGroundY);
+      if (isPlayer) {
+        shadow.setScale(1, 1).setAlpha(0.46);
+      } else {
+        shadow.setSize(c.shadowW, c.shadowH).setAlpha(0.42);
+      }
       return;
     }
 
-    // Parabolic height & gravity for high-speed flip
+    // Parabolic height & gravity for flip
     c.vh -= c.gravity * dt;
     c.height += c.vh * dt;
 
@@ -741,17 +788,28 @@ class GameScene extends Phaser.Scene {
 
     c.angle += c.angVel * dt;
 
-    // Pop slightly in scale when airborne, squash slightly on impact
     const heightScale = 1 + Math.min(0.14, c.height * 0.0011);
-    this.player.setPosition(c.x, c.groundY - c.height);
-    this.player.setRotation(c.angle);
-    this.player.setScale(this.playerBaseScale * heightScale);
+    sprite.setPosition(c.x, c.groundY - c.height);
+    sprite.setRotation(c.angle);
+    sprite.setScale(baseScale * heightScale);
 
-    // Shadow stays on road beneath the airborne tuk-tuk
     const shadowShrink = Math.max(0.45, 1 - c.height / 240);
-    this.playerShadow.setPosition(c.x, c.shadowGroundY);
-    this.playerShadow.setScale(shadowShrink, shadowShrink);
-    this.playerShadow.setAlpha(0.46 * shadowShrink);
+    shadow.setPosition(c.x, c.shadowGroundY);
+    if (isPlayer) {
+      shadow.setScale(shadowShrink, shadowShrink).setAlpha(0.46 * shadowShrink);
+    } else {
+      shadow.setSize(c.shadowW * shadowShrink, c.shadowH * shadowShrink).setAlpha(0.42 * shadowShrink);
+    }
+  }
+
+  _updateCrash(dt) {
+    if (this.crash) {
+      this._stepCrashBody(this.crash, this.player, this.playerShadow, this.playerBaseScale, true, dt);
+    }
+    if (this.hitVehicleCrash) {
+      const h = this.hitVehicleCrash;
+      this._stepCrashBody(h, h.sprite, h.shadow, h.baseScale, false, dt);
+    }
   }
 
   /* =========================================================
@@ -1012,6 +1070,8 @@ class GameScene extends Phaser.Scene {
     slot.driveFactor = driveFactor;
     slot.sprite.setTexture(spec.type);
     slot.sprite.setOrigin(0.5, spec.originY || 0.89);
+    slot.sprite.setRotation(0);
+    slot.shadow.setAlpha(0.42);
     slot.baseScale = (spec.desiredW * 0.84) / Math.max(1, slot.sprite.width);
     slot.sprite.setVisible(true);
     slot.shadow.setVisible(true);
@@ -1364,7 +1424,7 @@ class GameScene extends Phaser.Scene {
             1
           );
           if (speedRatio >= 0.18) {
-            this._triggerGameOver(v.type, x);
+            this._triggerGameOver(v, x);
             return;
           }
 
