@@ -951,7 +951,17 @@ class GameScene extends Phaser.Scene {
         { type: 'left_v2_pickup_mitsubishi_orange', desiredW: 122, originY: 0.89 },
         { type: 'left_v2_car_beetle_blue', desiredW: 116, originY: 0.90 },
         { type: 'left_v2_car_mustang_purple', desiredW: 122, originY: 0.90 },
-        { type: 'left_v2_car_bmw_blue', desiredW: 120, originY: 0.90 }
+        { type: 'left_v2_car_bmw_blue', desiredW: 120, originY: 0.90 },
+        { type: 'left_v2_truck_jac_gas', desiredW: 126, originY: 0.89 },
+        { type: 'left_v2_truck_fuso_sand', desiredW: 128, originY: 0.89 },
+        { type: 'left_v2_moto_black', desiredW: 60, originY: 0.93 },
+        { type: 'left_v2_moto_red', desiredW: 58, originY: 0.93 },
+        { type: 'left_v2_moto_scooter', desiredW: 58, originY: 0.93 },
+        { type: 'left_v2_moto_sport', desiredW: 58, originY: 0.93 },
+        { type: 'left_v2_tuktuk_yellow', desiredW: 102, originY: 0.91 },
+        { type: 'left_v2_tuktuk_black', desiredW: 102, originY: 0.91 },
+        { type: 'left_v2_tricycle_red', desiredW: 108, originY: 0.91 },
+        { type: 'left_v2_tricycle_blue', desiredW: 108, originY: 0.91 }
       ];
     }
     return this._oncomingSpecs;
